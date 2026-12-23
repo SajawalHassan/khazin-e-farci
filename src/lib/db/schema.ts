@@ -1,0 +1,278 @@
+import {
+  pgTable,
+  integer,
+  text,
+  boolean,
+  timestamp,
+  primaryKey,
+  index,
+  uniqueIndex,
+  jsonb,
+} from "drizzle-orm/pg-core";
+
+export const ingestSnapshots = pgTable("ingest_snapshot", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  sourceRepo: text("source_repo").notNull(),
+  sourceCommitSha: text("source_commit_sha").notNull(),
+  schemaVersion: integer("schema_version"),
+  generatedAtUtc: timestamp("generated_at_utc", { withTimezone: true }),
+  poetsCount: integer("poets_count"),
+  poemsCount: integer("poems_count"),
+  importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const poets = pgTable(
+  "poets",
+  {
+    id: integer("id").primaryKey(),
+    slug: text("slug").notNull(),
+    fullUrl: text("full_url").notNull(),
+    nameFa: text("name_fa").notNull(),
+    nicknameFa: text("nickname_fa"),
+    descriptionFa: text("description_fa"),
+    imageUrl: text("image_url"),
+    birthYearLHijri: integer("birth_year_lhijri"),
+    validBirthDate: boolean("valid_birth_date").notNull().default(false),
+    deathYearLHijri: integer("death_year_lhijri"),
+    validDeathDate: boolean("valid_death_date").notNull().default(false),
+    birthPlace: text("birth_place"),
+    deathPlace: text("death_place"),
+    birthLocationId: integer("birth_location_id"),
+    deathLocationId: integer("death_location_id"),
+    pinOrder: integer("pin_order"),
+  },
+  (t) => [
+    uniqueIndex("poets_slug_uq").on(t.slug),
+    uniqueIndex("poets_full_url_uq").on(t.fullUrl),
+    index("poets_name_idx").on(t.nameFa),
+  ],
+);
+
+export const poetCenturies = pgTable(
+  "poet_century",
+  {
+    poetId: integer("poet_id")
+      .notNull()
+      .references(() => poets.id, { onDelete: "cascade" }),
+    centuryAh: integer("century_ah").notNull(),
+    source: text("source").notNull().default("known_date"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.poetId, t.centuryAh] }),
+    index("poet_century_century_idx").on(t.centuryAh),
+  ],
+);
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: integer("id").primaryKey(),
+    poetId: integer("poet_id")
+      .notNull()
+      .references(() => poets.id, { onDelete: "cascade" }),
+    parentId: integer("parent_id"),
+    slug: text("slug").notNull(),
+    fullUrl: text("full_url").notNull(),
+    titleFa: text("title_fa").notNull(),
+    descriptionFa: text("description_fa"),
+    descriptionHtml: text("description_html"),
+    catType: text("cat_type"),
+    tocStyle: text("toc_style"),
+    orderIndex: integer("order_index").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("categories_full_url_uq").on(t.fullUrl),
+    index("categories_poet_idx").on(t.poetId),
+    index("categories_parent_idx").on(t.parentId),
+  ],
+);
+
+export const poems = pgTable(
+  "poems",
+  {
+    id: integer("id").primaryKey(),
+    catId: integer("cat_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    poetId: integer("poet_id")
+      .notNull()
+      .references(() => poets.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    fullUrl: text("full_url").notNull(),
+    titleFa: text("title_fa").notNull(),
+    fullTitleFa: text("full_title_fa"),
+    sourceName: text("source_name"),
+    sourceUrlSlug: text("source_url_slug"),
+    poemSummaryFa: text("poem_summary_fa"),
+    rhymeLetters: text("rhyme_letters"),
+    metre: text("metre"),
+    format: text("format"),
+    orderIndex: integer("order_index").notNull().default(0),
+    coupletsCount: integer("couplets_count"),
+  },
+  (t) => [
+    uniqueIndex("poems_full_url_uq").on(t.fullUrl),
+    index("poems_cat_idx").on(t.catId),
+    index("poems_poet_idx").on(t.poetId),
+    index("poems_title_idx").on(t.titleFa),
+  ],
+);
+
+export const poemSections = pgTable(
+  "poem_sections",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    sectionIndex: integer("section_index").notNull(),
+    number: integer("number"),
+    sectionType: text("section_type"),
+    verseType: text("verse_type"),
+    rhymeLetters: text("rhyme_letters"),
+    plainTextFa: text("plain_text_fa"),
+    coupletsCount: integer("couplets_count"),
+  },
+  (t) => [
+    uniqueIndex("poem_sections_uq").on(t.poemId, t.sectionIndex),
+    index("poem_sections_poem_idx").on(t.poemId),
+  ],
+);
+
+export const verses = pgTable(
+  "verses",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    sectionIndex: integer("section_index").notNull().default(0),
+    vOrder: integer("v_order").notNull(),
+    position: text("position").notNull(),
+    coupletIndex: integer("couplet_index").notNull(),
+    textFa: text("text_fa").notNull(),
+    coupletSummaryFa: text("couplet_summary_fa"),
+  },
+  (t) => [
+    uniqueIndex("verses_uq").on(t.poemId, t.vOrder),
+    index("verses_poem_idx").on(t.poemId),
+    index("verses_couplet_idx").on(t.poemId, t.coupletIndex),
+  ],
+);
+
+export const uiStrings = pgTable(
+  "ui_strings",
+  {
+    locale: text("locale").notNull(),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    status: text("status").notNull().default("active"),
+  },
+  (t) => [primaryKey({ columns: [t.locale, t.key] })],
+);
+
+// Translation-ready tables (empty in V1; no translations added now)
+export const poetTranslations = pgTable(
+  "poet_translations",
+  {
+    poetId: integer("poet_id")
+      .notNull()
+      .references(() => poets.id, { onDelete: "cascade" }),
+    locale: text("locale").notNull(),
+    name: text("name"),
+    biography: text("biography"),
+    sourceType: text("source_type").notNull().default("human"), // human|machine|imported
+    provider: text("provider"),
+    sourceUrl: text("source_url"),
+    license: text("license"),
+    isMachineLabeled: boolean("is_machine_labeled").notNull().default(false),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (t) => [
+    primaryKey({ columns: [t.poetId, t.locale] }),
+    index("poet_translations_locale_idx").on(t.locale),
+  ],
+);
+
+export const categoryTranslations = pgTable(
+  "category_translations",
+  {
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    locale: text("locale").notNull(),
+    title: text("title"),
+    description: text("description"),
+    sourceType: text("source_type").notNull().default("human"),
+    provider: text("provider"),
+    sourceUrl: text("source_url"),
+    license: text("license"),
+    isMachineLabeled: boolean("is_machine_labeled").notNull().default(false),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.categoryId, t.locale] })],
+);
+
+export const poemTranslations = pgTable(
+  "poem_translations",
+  {
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    locale: text("locale").notNull(),
+    title: text("title"),
+    bodyFormat: text("body_format").notNull().default("verses_json"), // plain|verses_json
+    bodyText: text("body_text"),
+    bodyJson: jsonb("body_json"),
+    summary: text("summary"),
+    summarySource: text("summary_source"), // ganjoor_summary_translated|generated_from_poem
+    sourceHash: text("source_hash"),
+    promptVersion: text("prompt_version"),
+    glossaryVersion: text("glossary_version"),
+    status: text("status").notNull().default("ready"), // pending|ready|failed
+    errorCode: text("error_code"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    sourceType: text("source_type").notNull().default("human"), // human|machine|imported
+    provider: text("provider"),
+    modelVersion: text("model_version"),
+    sourceUrl: text("source_url"),
+    license: text("license"),
+    qualityNotes: text("quality_notes"),
+    isMachineLabeled: boolean("is_machine_labeled").notNull().default(false),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.poemId, t.locale] }),
+    index("poem_translations_locale_idx").on(t.locale),
+    index("poem_translations_status_idx").on(t.status),
+  ],
+);
+
+export const translationRateLimits = pgTable(
+  "translation_rate_limits",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    bucketType: text("bucket_type").notNull(), // ip|global_day
+    bucketKey: text("bucket_key").notNull(),
+    count: integer("count").notNull().default(0),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("translation_rate_limits_bucket_uq").on(t.bucketType, t.bucketKey)],
+);
+
+export const sourceCredits = pgTable("source_credits", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  scope: text("scope").notNull(), // dataset|annotation|translation|poem
+  refId: text("ref_id"),
+  label: text("label").notNull(),
+  url: text("url"),
+  license: text("license"),
+  requiredText: text("required_text"),
+});

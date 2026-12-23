@@ -1,0 +1,14 @@
+{
+  "Id": 2,
+  "Name": "حافظ شیرازی",
+  "Nickname": "حافظ",
+  "Description": "توضیح نمونه",
+  "FullUrl": "/hafez",
+  "ImageUrl": "https://ganjoor.net/api/ganjoor/poet/image/hafez.gif",
+  "BirthYearInLHijri": 726,
+  "ValidBirthDate": true,
+  "DeathYearInLHijri": 792,
+  "ValidDeathDate": true,
+  "BirthPlace": "شیراز",
+  "DeathPlace": "شیراز"
+}

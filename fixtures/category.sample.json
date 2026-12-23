@@ -1,0 +1,14 @@
+{
+  "Id": 24,
+  "PoetId": 2,
+  "ParentId": 9,
+  "Title": "غزلیات",
+  "FullUrl": "/hafez/ghazal",
+  "CatType": "Default",
+  "TableOfContentsStyle": "AlphabeticWithFirstVerse",
+  "MixedModeOrder": 0,
+  "ChildCats": [],
+  "Poems": [
+    { "Id": 2130, "Title": "غزل شمارهٔ ۱", "FullUrl": "/hafez/ghazal/sh1" }
+  ]
+}

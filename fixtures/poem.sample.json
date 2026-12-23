@@ -1,0 +1,19 @@
+{
+  "Id": 2130,
+  "CatId": 24,
+  "Title": "غزل شمارهٔ ۱",
+  "FullTitle": "حافظ » غزلیات » غزل شمارهٔ ۱",
+  "FullUrl": "/hafez/ghazal/sh1",
+  "RhymeLetters": "لها",
+  "SourceName": "ویکی‌درج",
+  "SourceUrlSlug": "wikidorj",
+  "PoemSummary": "خلاصه نمونه",
+  "Metre": { "Id": 2, "Rhythm": "مفاعیلن مفاعیلن مفاعیلن مفاعیلن (هزج مثمن سالم)" },
+  "Sections": [
+    { "Index": 0, "Number": 1, "SectionType": "WholePoem", "VerseType": "First", "PlainText": "نمونه", "CoupletsCount": 1 }
+  ],
+  "Verses": [
+    { "VOrder": 1, "Position": "Right", "Text": "الا یا ایها الساقی ادر کاسا و ناولها", "CoupletIndex": 0, "SectionIndex1": 0 },
+    { "VOrder": 2, "Position": "Left", "Text": "که عشق آسان نمود اول ولی افتاد مشکل‌ها", "CoupletIndex": 0, "SectionIndex1": 0 }
+  ]
+}

@@ -1,0 +1,143 @@
+import { getPoemById, getPoemVerses, getPoetById } from "@/lib/db/queries";
+import { getTranslationConfig, TRANSLATION_LOCALE } from "./config";
+import { generateTranslationWithFallback, TranslationGenerationError, type GeneratorDeps } from "./gemini";
+import { buildTranslationPrompt } from "./prompt";
+import { TranslationResponseSchema, type StoredTranslationBody, type TranslationResponse } from "./schema";
+import { pgTranslationStore, type TranslationStore } from "./store";
+import { buildCanonicalPoem, checkEligibility, type CanonicalPoem } from "./units";
+import { validateGeminiTranslation, validateStoredTranslation } from "./validate";
+
+export type ServiceResult = { status: number; body: TranslationResponse };
+
+export type ServiceDeps = {
+  store?: TranslationStore;
+  generate?: (input: { system: string; user: string }, deps?: GeneratorDeps) => Promise<{
+    model: string;
+    response: import("./schema").GeminiTranslationResponse;
+  }>;
+  generateDeps?: GeneratorDeps;
+  now?: () => number;
+};
+
+function readyResponse(body: StoredTranslationBody, model: string | null): TranslationResponse {
+  return TranslationResponseSchema.parse({
+    status: "ready",
+    summary: body.summary,
+    summarySource: body.summarySource,
+    units: body.units,
+    model,
+  });
+}
+
+export function displayableTranslation(
+  row: Awaited<ReturnType<TranslationStore["get"]>>,
+  poem: CanonicalPoem,
+): { body: StoredTranslationBody; model: string | null } | null {
+  if (!row || row.status !== "ready" || !row.isActive || row.sourceHash !== poem.sourceHash) return null;
+  const body = validateStoredTranslation(row.bodyJson, poem);
+  if (!body) return null;
+  return { body, model: row.modelVersion };
+}
+
+export async function generatePoemTranslation(
+  poemId: number,
+  opts: { ip?: string; store?: TranslationStore; generate?: ServiceDeps["generate"]; generateDeps?: GeneratorDeps; now?: () => number } = {},
+): Promise<ServiceResult> {
+  const store = opts.store ?? pgTranslationStore;
+  const config = getTranslationConfig();
+  const poemRow = await getPoemById(poemId);
+  if (!poemRow) {
+    return { status: 404, body: { status: "failed", error: "poem_not_found", retryable: false } };
+  }
+
+  const verses = await getPoemVerses(poemId);
+  const canonical = buildCanonicalPoem(verses, poemRow.poemSummaryFa);
+  const eligibility = checkEligibility(canonical, config);
+  if (!eligibility.eligible) {
+    return { status: 422, body: { status: "failed", error: eligibility.reason, retryable: false } };
+  }
+
+  const cached = displayableTranslation(await store.get(poemId, TRANSLATION_LOCALE), canonical);
+  if (cached) {
+    return { status: 200, body: readyResponse(cached.body, cached.model) };
+  }
+
+  const day = (opts.now ?? Date.now)();
+  const dayKey = new Date(day).toISOString().slice(0, 10);
+  const ipKey = `${(opts.ip ?? "unknown").slice(0, 80)}:${dayKey}`;
+  const [ipAllowed, globalAllowed] = await Promise.all([
+    store.consumeRateLimit("ip", ipKey, config.ipWindowMs, config.ipLimit),
+    store.consumeRateLimit("global_day", `global:${dayKey}`, config.globalWindowMs, config.globalDailyLimit),
+  ]);
+  if (!ipAllowed || !globalAllowed) {
+    return { status: 429, body: { status: "failed", error: "rate_limit_exceeded", retryable: true } };
+  }
+
+  const claimed = await store.claim(poemId, TRANSLATION_LOCALE, canonical.sourceHash, config.leaseMs);
+  if (!claimed) {
+    const row = await store.get(poemId, TRANSLATION_LOCALE);
+    const finished = displayableTranslation(row, canonical);
+    if (finished) return { status: 200, body: readyResponse(finished.body, finished.model) };
+    return { status: 202, body: { status: "pending" } };
+  }
+
+  try {
+    const poet = await getPoetById(poemRow.poetId);
+    const prompt = buildTranslationPrompt(canonical, {
+      titleFa: poemRow.titleFa,
+      poetNameFa: poet?.nicknameFa ?? poet?.nameFa ?? "",
+      metre: poemRow.metre,
+    });
+    const generate = opts.generate ?? generateTranslationWithFallback;
+    const { model, response } = await generate(prompt, opts.generateDeps);
+    const body = validateGeminiTranslation(response, canonical);
+    await store.complete({
+      poemId,
+      locale: TRANSLATION_LOCALE,
+      sourceHash: canonical.sourceHash,
+      body,
+      model,
+    });
+    return { status: 200, body: readyResponse(body, model) };
+  } catch (err) {
+    const code = err instanceof TranslationGenerationError ? err.code : "generation_failed";
+    const retryable = !(err instanceof TranslationGenerationError) || err.retryable;
+    console.error(`[translation] poem=${poemId} failed: ${code}`);
+    await store.fail(poemId, TRANSLATION_LOCALE, code);
+    return { status: 502, body: { status: "failed", error: code, retryable } };
+  }
+}
+
+export async function getTranslationStatus(
+  poemId: number,
+  opts: { store?: TranslationStore } = {},
+): Promise<ServiceResult> {
+  const store = opts.store ?? pgTranslationStore;
+  const row = await store.get(poemId, TRANSLATION_LOCALE);
+  if (!row) {
+    return { status: 200, body: { status: "failed", error: "not_requested", retryable: false } };
+  }
+  if (row.status === "pending" && row.leaseExpiresAt && row.leaseExpiresAt.getTime() <= Date.now()) {
+    return { status: 200, body: { status: "failed", error: "generation_expired", retryable: true } };
+  }
+  if (row.status === "ready" && row.isActive) {
+    const poemRow = await getPoemById(poemId);
+    if (poemRow) {
+      const verses = await getPoemVerses(poemId);
+      const canonical = buildCanonicalPoem(verses, poemRow.poemSummaryFa);
+      const displayable = displayableTranslation(row, canonical);
+      if (displayable) {
+        return { status: 200, body: readyResponse(displayable.body, displayable.model) };
+      }
+      return { status: 200, body: { status: "failed", error: "source_changed", retryable: true } };
+    }
+  }
+  return {
+    status: 200,
+    body: {
+      status: row.status === "pending" ? "pending" : "failed",
+      error: row.errorCode ?? (row.status === "ready" ? "source_changed" : undefined),
+      retryable: row.status !== "pending",
+    },
+  };
+}

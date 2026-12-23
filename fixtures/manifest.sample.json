@@ -1,0 +1,9 @@
+{
+  "SchemaVersion": 4,
+  "GeneratedAtUtc": "2026-12-13T17:20:47.0172879Z",
+  "PoetsCount": 248,
+  "PoemsCount": 140064,
+  "Poets": [
+    { "Id": 2, "Nickname": "حافظ", "FullUrl": "/hafez" }
+  ]
+}

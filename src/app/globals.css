@@ -1,26 +1,114 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f4ee;
+  --foreground: #1f1d1a;
+  --muted: #6b665f;
+  --surface: #fffdfa;
+  --border: #ddd6ca;
+  --accent: #6b4f2a;
+  --accent-soft: #efe6d8;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-persian: var(--font-persian), ui-sans-serif, system-ui, sans-serif;
+  --font-urdu: var(--font-urdu), "Noto Nastaliq Urdu", serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+* { box-sizing: border-box; }
 body {
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-persian), ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--accent); }
+
+.font-urdu { font-family: var(--font-urdu), "Noto Nastaliq Urdu", serif; line-height: 2.2; }
+.font-persian { font-family: var(--font-persian), ui-sans-serif, system-ui, sans-serif; }
+
+.prose-poem {
+  font-size: 1.2rem;
+  line-height: 2.2;
+}
+.couplet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid transparent;
+}
+.couplet:hover { border-bottom-color: var(--border); }
+.m1 { text-align: start; }
+.m2 { text-align: end; }
+@media (max-width: 700px) {
+  .couplet { grid-template-columns: 1fr; gap: 0.2rem; }
+  .m2 { text-align: start; padding-inline-start: 1rem; color: #3a3631; }
+}
+.poem-unit + .poem-unit { margin-top: 0.35rem; }
+.poem-single-lines { font-size: 1.1rem; line-height: 2; }
+.poem-annotation { font-size: 0.95rem; }
+.translated-lines {
+  margin: 0.35rem 0 0;
+  padding: 0.15rem 0.75rem;
+  border-inline-start: 2px solid var(--border);
+  font-size: 0.98rem;
+  line-height: 1.7;
+  color: #4c463e;
+}
+@media (max-width: 700px) {
+  .translated-lines { margin-inline-start: 0; }
+}
+
+.container-page {
+  width: min(1100px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.muted { color: var(--muted); }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 0.95rem;
+}
+.btn:hover { border-color: #b9aa92; color: var(--accent); }
+.input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--foreground);
+  font: inherit;
+}
+.input:focus { outline: 2px solid #d8c7a8; outline-offset: 1px; border-color: #b89f78; }
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: #fbf8f2;
 }

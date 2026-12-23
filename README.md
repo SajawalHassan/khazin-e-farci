@@ -1,36 +1,111 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Khazin-e-Farci
 
-## Getting Started
+Khazin-e-Farci is a Persian-poetry website inspired by Ganjoor's reading-first layout, with our own name/branding and a minimal, functional UI.
 
-First, run the development server:
+## Scope (V1)
+
+- Localized routes: `/fa`, `/ur`, `/en` (`/` redirects to `/fa`)
+- Persian, Urdu, English interface routes with a language switcher
+- RTL for `fa`/`ur`, LTR for `en`
+- Nastaliq font for Urdu routes
+- Home (poet list + poets by century), poet, category, poem, and search pages
+- Original Persian poem text always shown
+- On-demand English translation + summary on `/en` (Gemini, cached in Postgres, clearly labeled as machine translation)
+- No accounts, comments, audio, or extras
+
+## Data source and license
+
+- Poetry data: [ganjoor/ganjoor-data](https://github.com/ganjoor/ganjoor-data) (Ganjoor)
+- Dataset license: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+- This project is non-commercial and includes attribution on every poem page.
+- No scraping of ganjoor.net. Import is from a pinned local clone/snapshot of `ganjoor-data`.
+
+## Stack
+
+- Next.js (App Router, TypeScript), Tailwind CSS
+- PostgreSQL (Drizzle ORM) for canonical content
+- Typesense for search (Postgres fallback when Typesense is unavailable)
+
+## Local setup
+
+1. Install dependencies:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Copy env:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cp .env.example .env.local
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+3. Start Postgres + Typesense:
 
-## Learn More
+```bash
+docker compose up -d
+```
 
-To learn more about Next.js, take a look at the following resources:
+4. Push schema:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm db:push
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+5. Clone Ganjoor data (pinned commit recommended):
 
-## Deploy on Vercel
+```bash
+mkdir -p data
+git clone https://github.com/ganjoor/ganjoor-data.git data/ganjoor-data
+# optionally: cd data/ganjoor-data && git checkout <commit-sha>
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+6. Import data:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+# full import
+pnpm import:ganjoor
+
+# or a small local test import (first N poem files)
+pnpm import:ganjoor ./data/ganjoor-data 2000
+```
+
+7. (Optional) build Typesense index:
+
+```bash
+pnpm index:search
+```
+
+8. Run app:
+
+```bash
+pnpm dev
+```
+
+Open http://localhost:3000 (redirects to `/fa`).
+
+## Scripts
+
+- `pnpm dev` - run dev server
+- `pnpm build` - production build
+- `pnpm lint` - ESLint
+- `pnpm test` - Vitest tests
+- `pnpm db:push` - push Drizzle schema to Postgres
+- `pnpm import:ganjoor [dataDir] [limitPoems]` - import ganjoor-data
+- `pnpm index:search` - rebuild Typesense index
+
+## On-demand English translation
+
+- Only `/en` poem pages offer an explicit "Generate English translation & summary" button; `/fa` and `/ur` stay Persian-only.
+- Generation calls Google Gemini (`GEMINI_API_KEY`, free-tier-capable fallback chain ordered best → worse in `GEMINI_MODELS`) and caches the result in `poem_translations` keyed by `(poem_id, 'en')`. Later requests are DB-only; the provider is not called again unless the poem's `source_hash` changes.
+- Every translated unit appears inline beneath its corresponding Persian unit. Translations are always labeled "Machine translation — may contain errors".
+- If Ganjoor provides `poem_summary_fa`, that summary is translated and labeled "Summary translated from Ganjoor's Persian summary"; otherwise a summary is generated from the poem and labeled accordingly.
+- Caps (defaults): 40 verse units / 12,000 Persian characters (`TRANSLATION_MAX_UNITS`, `TRANSLATION_MAX_CHARS`). Over-cap and verse-less poems hide the button.
+- Rate limits are DB-backed (`translation_rate_limits`): 30 requests per IP per 24h and 300 global per day, configurable via `TRANSLATION_IP_LIMIT`, `TRANSLATION_IP_WINDOW_HOURS`, `TRANSLATION_GLOBAL_DAILY_LIMIT`.
+- `poem_translations` also stores a pending claim with a lease (`TRANSLATION_LEASE_SECONDS`) for single-flight generation and status polling via `GET /api/translations/poem?poemId=...`; `POST /api/translations/poem` triggers generation.
+- `source_hash` covers canonical Persian source text and summary only, so prompt/glossary version bumps do not invalidate cached translations.
+
+## Notes
+
+- Century grouping uses only known valid dates from source data; missing/invalid dates are shown as unknown (no date derivation).
+- Poem pages render structured verses (not raw upstream HTML) and show attribution on every poem.
