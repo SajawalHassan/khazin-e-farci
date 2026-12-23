@@ -92,6 +92,14 @@ const en: Dict = {
   poetsCount: "poets",
   centuryAH: "AH",
   menu: "Menu",
+  generatePoetDescription: "Generate English description & birth/death",
+  generatingPoetDescription: "Generating description…",
+  poetDescriptionFailed: "Description could not be generated. Please try again.",
+  poetDescriptionRateLimit: "Generation limit reached. Please try again later.",
+  poetDescriptionTimeout: "Generation is taking longer than expected. Please try again.",
+  retryPoetDescription: "Retry",
+  descriptionFromGanjoor: "Description translated from Ganjoor's Persian description",
+  descriptionFromData: "Description generated from Ganjoor's birth/death data",
 };
 
 export const ui: Record<Locale, Dict> = {

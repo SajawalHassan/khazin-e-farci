@@ -9,20 +9,16 @@ export const DEFAULT_GEMINI_MODELS: readonly string[] = [
   "gemini-3.5-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
-  "gemini-3.1-flash-lite-preview",
-  "gemini-3-flash-preview",
-  "gemini-flash-latest",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-flash-lite-latest",
   "gemini-3.1-pro-preview",
-  "gemini-2.5-pro",
 ];
 
 export function getGeminiModels(): string[] {
   const raw = process.env.GEMINI_MODELS;
   if (!raw) return [...DEFAULT_GEMINI_MODELS];
-  const models = raw.split(",").map((m) => m.trim()).filter(Boolean);
+  const models = raw
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
   return models.length > 0 ? models : [...DEFAULT_GEMINI_MODELS];
 }
 
@@ -30,12 +26,16 @@ export type GeminiFailureKind = "rate_limit" | "unavailable" | "bad_output" | "a
 
 /** Decide whether a failed model attempt should fall through to the next model. */
 export function classifyGeminiError(error: unknown): GeminiFailureKind {
-  const message = String(error instanceof Error ? error.message : error ?? "").toLowerCase();
-  const status = typeof (error as { status?: unknown })?.status === "number"
-    ? (error as { status: number }).status
-    : null;
+  const message = String(error instanceof Error ? error.message : (error ?? "")).toLowerCase();
+  const status =
+    typeof (error as { status?: unknown })?.status === "number" ? (error as { status: number }).status : null;
 
-  if (message.includes("api key not valid") || message.includes("api_key_invalid") || status === 401 || status === 403) {
+  if (
+    message.includes("api key not valid") ||
+    message.includes("api_key_invalid") ||
+    status === 401 ||
+    status === 403
+  ) {
     return "auth";
   }
   if (

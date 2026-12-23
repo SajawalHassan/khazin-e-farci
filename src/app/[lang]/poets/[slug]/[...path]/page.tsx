@@ -16,6 +16,7 @@ import {
 import { GenerateTranslationButton } from "@/components/generate-translation";
 import { t, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
+import { poetDisplayName } from "@/lib/poet-display";
 import { getTranslationConfig, TRANSLATION_LOCALE } from "@/lib/translations/config";
 import { displayableTranslation } from "@/lib/translations/service";
 import { pgTranslationStore } from "@/lib/translations/store";
@@ -68,7 +69,7 @@ async function PathContent({ lang, poetSlug, pathParts }: { lang: Locale; poetSl
     return (
       <article className="space-y-8">
         <nav className="text-sm text-muted flex flex-wrap gap-x-2 gap-y-1">
-          <Link href={`/${lang}/poets/${poet.slug}`} className="hover:text-accent">{poet.nicknameFa || poet.nameFa}</Link>
+          <Link href={`/${lang}/poets/${poet.slug}`} className="hover:text-accent">{poetDisplayName(poet, lang)}</Link>
           {visibleBreadcrumb.map((b) => (
             <span key={b.id} className="flex gap-2">
               <span>/</span>
@@ -89,7 +90,17 @@ async function PathContent({ lang, poetSlug, pathParts }: { lang: Locale; poetSl
           </div>
         </header>
 
-        {poem.poemSummaryFa ? <p className="max-w-3xl leading-8 whitespace-pre-line">{poem.poemSummaryFa}</p> : null}
+        {lang === "en" && translation ? (
+          <div className="space-y-1">
+            <p className="max-w-3xl leading-8 whitespace-pre-line" dir="ltr" lang="en">{translation.body.summary}</p>
+            <p className="text-xs text-muted">
+              {t(lang, "machineTranslationLabel")} ·{" "}
+              {t(lang, translation.body.summarySource === "ganjoor_summary_translated" ? "summaryFromGanjoor" : "summaryFromPoem")}
+            </p>
+          </div>
+        ) : poem.poemSummaryFa ? (
+          <p className="max-w-3xl leading-8 whitespace-pre-line" dir="rtl" lang="fa">{poem.poemSummaryFa}</p>
+        ) : null}
 
         <div className="prose-poem font-persian" dir="rtl" lang="fa">
           {canonical.blocks.length > 0 ? (
@@ -138,23 +149,19 @@ async function PathContent({ lang, poetSlug, pathParts }: { lang: Locale; poetSl
         <section className="space-y-3 border-t border-border pt-6">
           <h2 className="text-lg font-semibold">{t(lang, "translation")}</h2>
           {translation ? (
-            <>
+            <div className="space-y-1">
               <p className="pill">{t(lang, "machineTranslationLabel")}</p>
-              <div className="space-y-1 max-w-3xl">
-                <h3 className="font-semibold">{t(lang, "translationSummary")}</h3>
-                <p className="leading-8">{translation.body.summary}</p>
-                <p className="text-xs text-muted">
-                  {t(lang, translation.body.summarySource === "ganjoor_summary_translated" ? "summaryFromGanjoor" : "summaryFromPoem")}
-                </p>
-              </div>
-            </>
+              <p className="text-xs text-muted">
+                {t(lang, translation.body.summarySource === "ganjoor_summary_translated" ? "summaryFromGanjoor" : "summaryFromPoem")}
+              </p>
+            </div>
           ) : (
             <>
               <p className="text-muted">{t(lang, "noTranslation")}</p>
               {lang === "en" ? (
                 eligibility.eligible ? (
                   <GenerateTranslationButton
-                    poemId={poem.id}
+                    id={poem.id}
                     labels={{
                       generate: t(lang, "generateTranslation"),
                       generating: t(lang, "generatingTranslation"),
@@ -211,7 +218,7 @@ async function PathContent({ lang, poetSlug, pathParts }: { lang: Locale; poetSl
   return (
     <div className="space-y-8">
       <nav className="text-sm text-muted flex flex-wrap gap-x-2 gap-y-1">
-        <Link href={`/${lang}/poets/${poet.slug}`} className="hover:text-accent">{poet.nicknameFa || poet.nameFa}</Link>
+        <Link href={`/${lang}/poets/${poet.slug}`} className="hover:text-accent">{poetDisplayName(poet, lang)}</Link>
         {visibleBreadcrumb.map((b) => (
           <span key={b.id} className="flex gap-2">
             <span>/</span>

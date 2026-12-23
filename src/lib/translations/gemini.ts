@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
 import { getTranslationConfig } from "./config";
 import { classifyGeminiError, canFallbackToNextModel, getGeminiModels, type GeminiFailureKind } from "./models";
 import { GEMINI_RESPONSE_JSON_SCHEMA } from "./prompt";
@@ -21,6 +22,7 @@ export type ModelCallInput = {
   user: string;
   timeoutMs: number;
   structured: boolean;
+  jsonSchema?: unknown;
 };
 
 export async function callGeminiModel(input: ModelCallInput): Promise<unknown> {
@@ -40,7 +42,7 @@ export async function callGeminiModel(input: ModelCallInput): Promise<unknown> {
         temperature: 0.2,
         abortSignal: controller.signal,
         ...(input.structured
-          ? { responseMimeType: "application/json", responseJsonSchema: GEMINI_RESPONSE_JSON_SCHEMA }
+          ? { responseMimeType: "application/json", responseJsonSchema: input.jsonSchema ?? GEMINI_RESPONSE_JSON_SCHEMA }
           : {}),
       },
     });
@@ -87,15 +89,16 @@ export type GeneratorDeps = {
   now?: () => number;
 };
 
-export async function generateTranslationWithFallback(
-  input: { system: string; user: string },
+export async function generateTranslationWithFallback<T = GeminiTranslationResponse>(
+  input: { system: string; user: string; responseSchema?: z.ZodType<T>; jsonSchema?: unknown },
   deps: GeneratorDeps = {},
-): Promise<{ model: string; response: GeminiTranslationResponse }> {
+): Promise<{ model: string; response: T }> {
   const config = getTranslationConfig();
   const models = deps.models ?? getGeminiModels();
   const callModel = deps.callModel ?? callGeminiModel;
   const now = deps.now ?? Date.now;
   const deadline = now() + config.totalTimeoutMs;
+  const responseSchema = (input.responseSchema ?? GeminiTranslationResponseSchema) as unknown as z.ZodType<T>;
   let lastCode = "no_models";
 
   for (const model of models) {
@@ -115,8 +118,9 @@ export async function generateTranslationWithFallback(
           user: attempt === 0 ? input.user : `${input.user}\n\nReturn ONLY the requested JSON object.`,
           timeoutMs,
           structured,
+          jsonSchema: input.jsonSchema,
         });
-        const response = GeminiTranslationResponseSchema.safeParse(parsed);
+        const response = responseSchema.safeParse(parsed);
         if (!response.success) {
           lastCode = "invalid_translation_shape";
           failureKind = "bad_output";

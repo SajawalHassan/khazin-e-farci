@@ -4,6 +4,7 @@ import { getPoets } from "@/lib/db/queries";
 import { searchPoems } from "@/lib/search/search";
 import { t, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
+import { poetDisplayName } from "@/lib/poet-display";
 
 export async function generateMetadata() {
   return { title: "Search" };
@@ -56,22 +57,23 @@ async function SearchForm({
 
   return (
     <div className="space-y-6">
-      <form className="card p-4 flex flex-col md:flex-row gap-3" action={`/${lang}/search`}>
+      <form className="card search-form p-4 flex flex-col gap-3 md:flex-row md:items-center" action={`/${lang}/search`}>
         <input
-          className="input md:flex-1"
+          className="input search-input"
           type="search"
           name="q"
           defaultValue={q}
           placeholder={t(lang, "searchPlaceholder")}
           aria-label={t(lang, "search")}
+          autoComplete="off"
         />
-        <select className="input md:w-64" name="poet" defaultValue={poet} aria-label={t(lang, "filterByPoet")}>
+        <select className="input search-poet" name="poet" defaultValue={poet} aria-label={t(lang, "filterByPoet")}>
           <option value="">{t(lang, "allPoets")}</option>
           {poets.map((p) => (
-            <option key={p.id} value={p.slug}>{p.nicknameFa || p.nameFa}</option>
+            <option key={p.id} value={p.slug}>{poetDisplayName(p, lang)}</option>
           ))}
         </select>
-        <button className="btn" type="submit">{t(lang, "search")}</button>
+        <button className="btn shrink-0 justify-center" type="submit">{t(lang, "search")}</button>
       </form>
 
       {q ? (
@@ -87,7 +89,9 @@ async function SearchForm({
                     <Link href={poetHref(lang, r.fullUrl)} className="font-medium text-accent hover:underline underline-offset-2">
                       {r.titleFa}
                     </Link>
-                    <span className="text-sm text-muted">— {r.poetNickname || r.poetSlug}</span>
+                    <span className="text-sm text-muted">
+                      — {poetDisplayName({ slug: r.poetSlug, nicknameFa: r.poetNickname, nameFa: r.poetNickname ?? "" }, lang)}
+                    </span>
                   </div>
                   {r.snippet ? <p className="mt-2 text-sm text-muted leading-7" dir="rtl" lang="fa">{r.snippet}</p> : null}
                 </li>

@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { getPoets } from "@/lib/db/queries";
 import { t, type Locale } from "@/lib/i18n";
 import { poetFullName } from "@/lib/text";
+import { poetDisplayName } from "@/lib/poet-display";
+import { getDisplayablePoetDescriptions } from "@/lib/translations/poet-cache";
 
 export const metadata = { title: "Poets" };
 
@@ -30,17 +32,26 @@ async function PoetsPageContent({ params }: { params: PageProps<"/[lang]/poets">
 
 async function PoetsList({ lang }: { lang: Locale }) {
   const poets = await getPoets();
+  const generated = lang === "en" ? await getDisplayablePoetDescriptions(poets) : null;
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-      {poets.map((p) => (
-        <Link key={p.id} href={`/${lang}/poets/${p.slug}`} className="card px-4 py-3 hover:border-[#c9b896]">
-          <div className="font-medium text-base">{p.nicknameFa || p.nameFa}</div>
-          {poetFullName(p.nameFa, p.nicknameFa) ? <div className="text-sm text-muted mt-1">{poetFullName(p.nameFa, p.nicknameFa)}</div> : null}
-          {p.birthPlace || p.deathPlace ? (
-            <div className="text-xs text-muted mt-2">{[p.birthPlace, p.deathPlace].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" / ")}</div>
-          ) : null}
-        </Link>
-      ))}
+      {poets.map((p) => {
+        const desc = generated?.get(p.id)?.body;
+        const places = lang === "en"
+          ? [desc?.birthPlaceEn, desc?.deathPlaceEn].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i)
+          : [p.birthPlace, p.deathPlace].filter((v, i, a): v is string => Boolean(v) && a.indexOf(v) === i);
+        return (
+          <Link key={p.id} href={`/${lang}/poets/${p.slug}`} className="card px-4 py-3 hover:border-[#c9b896]">
+            <div className="font-medium text-base">{poetDisplayName(p, lang)}</div>
+            {lang !== "en" && poetFullName(p.nameFa, p.nicknameFa) ? (
+              <div className="text-sm text-muted mt-1">{poetFullName(p.nameFa, p.nicknameFa)}</div>
+            ) : null}
+            {places.length > 0 ? (
+              <div className="text-xs text-muted mt-2">{places.join(" / ")}</div>
+            ) : null}
+          </Link>
+        );
+      })}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { getPoemById, getPoemVerses, getPoetById } from "@/lib/db/queries";
 import { getTranslationConfig, TRANSLATION_LOCALE } from "./config";
 import { generateTranslationWithFallback, TranslationGenerationError, type GeneratorDeps } from "./gemini";
-import { buildTranslationPrompt } from "./prompt";
-import { TranslationResponseSchema, type StoredTranslationBody, type TranslationResponse } from "./schema";
+import { buildTranslationPrompt, GEMINI_RESPONSE_JSON_SCHEMA } from "./prompt";
+import { GeminiTranslationResponseSchema, TranslationResponseSchema, type GeminiTranslationResponse, type StoredTranslationBody, type TranslationResponse } from "./schema";
 import { pgTranslationStore, type TranslationStore } from "./store";
 import { buildCanonicalPoem, checkEligibility, type CanonicalPoem } from "./units";
 import { validateGeminiTranslation, validateStoredTranslation } from "./validate";
@@ -13,7 +13,7 @@ export type ServiceDeps = {
   store?: TranslationStore;
   generate?: (input: { system: string; user: string }, deps?: GeneratorDeps) => Promise<{
     model: string;
-    response: import("./schema").GeminiTranslationResponse;
+    response: GeminiTranslationResponse;
   }>;
   generateDeps?: GeneratorDeps;
   now?: () => number;
@@ -88,7 +88,11 @@ export async function generatePoemTranslation(
       poetNameFa: poet?.nicknameFa ?? poet?.nameFa ?? "",
       metre: poemRow.metre,
     });
-    const generate = opts.generate ?? generateTranslationWithFallback;
+    const generate: NonNullable<ServiceDeps["generate"]> = opts.generate ?? ((input, deps) =>
+      generateTranslationWithFallback(
+        { ...input, responseSchema: GeminiTranslationResponseSchema, jsonSchema: GEMINI_RESPONSE_JSON_SCHEMA },
+        deps,
+      ));
     const { model, response } = await generate(prompt, opts.generateDeps);
     const body = validateGeminiTranslation(response, canonical);
     await store.complete({

@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type Props = {
-  poemId: number;
+  id: number;
+  kind?: "poem" | "poet";
   labels: {
     generate: string;
     generating: string;
@@ -15,15 +16,17 @@ type Props = {
   };
 };
 
-export function GenerateTranslationButton({ poemId, labels }: Props) {
+export function GenerateTranslationButton({ id, kind = "poem", labels }: Props) {
   const router = useRouter();
   const [state, setState] = useState<"idle" | "generating" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const endpoint = kind === "poet" ? "/api/translations/poet" : "/api/translations/poem";
+  const param = kind === "poet" ? "poetId" : "poemId";
 
   async function pollUntilReady() {
     for (let attempt = 0; attempt < 36; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 2500));
-      const res = await fetch(`/api/translations/poem?poemId=${poemId}`, { cache: "no-store" });
+      const res = await fetch(`${endpoint}?${param}=${id}`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (data.status === "ready") {
         router.refresh();
@@ -45,10 +48,10 @@ export function GenerateTranslationButton({ poemId, labels }: Props) {
     setState("generating");
     setError(null);
     try {
-      const res = await fetch("/api/translations/poem", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ poemId }),
+        body: JSON.stringify({ [param]: id }),
       });
       const data = await res.json().catch(() => ({}));
       if (data.status === "ready") {

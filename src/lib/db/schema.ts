@@ -171,7 +171,7 @@ export const uiStrings = pgTable(
   (t) => [primaryKey({ columns: [t.locale, t.key] })],
 );
 
-// Translation-ready tables (empty in V1; no translations added now)
+// Poet descriptions and birth/death data generated on demand (machine-labeled cache)
 export const poetTranslations = pgTable(
   "poet_translations",
   {
@@ -181,8 +181,22 @@ export const poetTranslations = pgTable(
     locale: text("locale").notNull(),
     name: text("name"),
     biography: text("biography"),
+    description: text("description"),
+    descriptionSource: text("description_source"), // ganjoor_description_translated|generated_without_description
+    birthPlaceEn: text("birth_place_en"),
+    deathPlaceEn: text("death_place_en"),
+    birthYearText: text("birth_year_text"),
+    deathYearText: text("death_year_text"),
+    sourceHash: text("source_hash"),
+    status: text("status").notNull().default("ready"), // pending|ready|failed
+    errorCode: text("error_code"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    promptVersion: text("prompt_version"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     sourceType: text("source_type").notNull().default("human"), // human|machine|imported
     provider: text("provider"),
+    modelVersion: text("model_version"),
     sourceUrl: text("source_url"),
     license: text("license"),
     isMachineLabeled: boolean("is_machine_labeled").notNull().default(false),
@@ -192,6 +206,7 @@ export const poetTranslations = pgTable(
   (t) => [
     primaryKey({ columns: [t.poetId, t.locale] }),
     index("poet_translations_locale_idx").on(t.locale),
+    index("poet_translations_status_idx").on(t.status),
   ],
 );
 

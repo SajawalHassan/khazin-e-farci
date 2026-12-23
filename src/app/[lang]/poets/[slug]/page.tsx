@@ -1,17 +1,27 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { getCategoryPoems, getChildCategories, getPoetBySlug, getPoetRootCategory } from "@/lib/db/queries";
 import { t, type Locale } from "@/lib/i18n";
 import { formatCentury, poetFullName } from "@/lib/text";
 import { centuryFromYear } from "@/lib/text";
 import { poetHref } from "@/lib/routes";
+import { poetDisplayName, poetPersianName } from "@/lib/poet-display";
+import { GenerateTranslationButton } from "@/components/generate-translation";
+import { TRANSLATION_LOCALE } from "@/lib/translations/config";
+import { displayablePoetDescription } from "@/lib/translations/poet-service";
+import { pgPoetDescriptionStore } from "@/lib/translations/poet-store";
+import { buildCanonicalPoetDescription, checkPoetEligibility } from "@/lib/translations/poet-units";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/poets/[slug]">) {
-  const { slug } = await params;
+  const { lang, slug } = await params;
   const poet = await getPoetBySlug(slug);
   if (!poet) return { title: "Poet" };
-  return { title: poet.nicknameFa || poet.nameFa, description: poet.descriptionFa?.slice(0, 160) };
+  const locale = lang as Locale;
+  return {
+    title: poetDisplayName(poet, locale),
+    description: (locale === "en" ? null : poet.descriptionFa)?.slice(0, 160) ?? undefined,
+  };
 }
 
 export default function PoetPage(props: PageProps<"/[lang]/poets/[slug]">) {
@@ -30,23 +40,117 @@ async function PoetPageContent({ params }: { params: PageProps<"/[lang]/poets/[s
 async function PoetContent({ lang, slug }: { lang: Locale; slug: string }) {
   const poet = await getPoetBySlug(slug);
   if (!poet) notFound();
-  const root = await getPoetRootCategory(poet.id);
-  const children = root ? await getChildCategories(root.id) : [];
-  const rootPoems = root ? await getCategoryPoems(root.id) : [];
+  const [root, descriptionRow] = await Promise.all([
+    getPoetRootCategory(poet.id),
+    lang === "en" ? pgPoetDescriptionStore.get(poet.id, TRANSLATION_LOCALE) : Promise.resolve(null),
+  ]);
+  const [children, rootPoems] = root
+    ? await Promise.all([getChildCategories(root.id), getCategoryPoems(root.id)])
+    : [[], []];
   const century = centuryFromYear(poet.deathYearLHijri ?? poet.birthYearLHijri, poet.validDeathDate ?? poet.validBirthDate);
+  const canonical = buildCanonicalPoetDescription(poet);
+  const eligibility = checkPoetEligibility(canonical);
+  const generated = lang === "en" ? displayablePoetDescription(descriptionRow, canonical) : null;
+
+  const displayName = poetDisplayName(poet, lang);
+  const secondaryPersianName = poetFullName(poet.nameFa, poet.nicknameFa) ?? poetPersianName(poet);
+
+  const lifeDetail = (
+    kind: "birth" | "death",
+    persianPlace: string | null,
+    englishPlace: string | null,
+    yearText: string | null,
+  ) => {
+    const placeParts: ReactNode[] = [];
+    if (englishPlace) {
+      placeParts.push(englishPlace);
+      if (persianPlace) {
+        placeParts.push(<span key="fa" dir="rtl" lang="fa">({persianPlace})</span>);
+      }
+    } else if (persianPlace) {
+      placeParts.push(<span key="fa" dir="rtl" lang="fa">{persianPlace}</span>);
+    }
+    const parts: ReactNode[] = [];
+    if (placeParts.length > 0) {
+      parts.push(
+        <span key="place">
+          {placeParts.map((part, i) => (
+            <span key={i}>{i > 0 ? " " : null}{part}</span>
+          ))}
+        </span>,
+      );
+    }
+    if (yearText) parts.push(yearText);
+    if (parts.length === 0) return null;
+    return (
+      <span>
+        {t(lang, kind)}:{" "}
+        {parts.map((part, i) => (
+          <span key={i}>{i > 0 ? ", " : null}{part}</span>
+        ))}
+      </span>
+    );
+  };
+
+  const birthDetail = lifeDetail(
+    "birth",
+    poet.birthPlace,
+    generated?.body.birthPlaceEn ?? null,
+    generated ? generated.body.birthYearText : canonical.birthYearText,
+  );
+  const deathDetail = lifeDetail(
+    "death",
+    poet.deathPlace,
+    generated?.body.deathPlaceEn ?? null,
+    generated ? generated.body.deathYearText : canonical.deathYearText,
+  );
 
   return (
     <div className="space-y-8">
       <div className="space-y-3">
         <Link href={`/${lang}/poets`} className="text-sm text-muted hover:text-accent">{t(lang, "poets")}</Link>
-        <h1 className="text-3xl font-semibold">{poet.nicknameFa || poet.nameFa}</h1>
-        {poetFullName(poet.nameFa, poet.nicknameFa) ? <p className="text-muted">{poetFullName(poet.nameFa, poet.nicknameFa)}</p> : null}
+        <div>
+          <h1 className="text-3xl font-semibold">{displayName}</h1>
+          {lang === "en" ? (
+            <p className="text-sm text-muted mt-1" dir="rtl" lang="fa">{secondaryPersianName}</p>
+          ) : null}
+        </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-          {poet.birthPlace ? <span>{t(lang, "birth")}: {poet.birthPlace}</span> : null}
-          {poet.deathPlace ? <span>{t(lang, "death")}: {poet.deathPlace}</span> : null}
+          {birthDetail}
+          {deathDetail}
           {century ? <Link className="underline underline-offset-2" href={`/${lang}/poets/by-century/${century}`}>{formatCentury(century)}</Link> : <span>{t(lang, "centuryUnknown")}</span>}
         </div>
-        {poet.descriptionFa ? <p className="max-w-3xl leading-8 whitespace-pre-line">{poet.descriptionFa}</p> : null}
+        {generated ? (
+          <div className="space-y-2">
+            <p className="max-w-3xl leading-8 whitespace-pre-line" dir="ltr" lang="en">{generated.body.description}</p>
+            <p className="text-xs text-muted">
+              {t(lang, "machineTranslationLabel")} ·{" "}
+              {t(lang, generated.body.descriptionSource === "ganjoor_description_translated" ? "descriptionFromGanjoor" : "descriptionFromData")}
+            </p>
+          </div>
+        ) : (
+          <>
+            {poet.descriptionFa ? <p className="max-w-3xl leading-8 whitespace-pre-line" dir="rtl" lang="fa">{poet.descriptionFa}</p> : null}
+            {lang === "en" ? (
+              eligibility.eligible ? (
+                <GenerateTranslationButton
+                  id={poet.id}
+                  kind="poet"
+                  labels={{
+                    generate: t(lang, "generatePoetDescription"),
+                    generating: t(lang, "generatingPoetDescription"),
+                    failed: t(lang, "poetDescriptionFailed"),
+                    rateLimit: t(lang, "poetDescriptionRateLimit"),
+                    timeout: t(lang, "poetDescriptionTimeout"),
+                    retry: t(lang, "retryPoetDescription"),
+                  }}
+                />
+              ) : (
+                <p className="text-xs text-muted">{t(lang, "translationUnavailable")}</p>
+              )
+            ) : null}
+          </>
+        )}
       </div>
 
       {children.length > 0 ? (

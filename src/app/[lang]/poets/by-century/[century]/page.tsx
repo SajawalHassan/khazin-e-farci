@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { getPoetsByCentury } from "@/lib/db/queries";
 import { t, type Locale } from "@/lib/i18n";
 import { formatCentury, poetFullName } from "@/lib/text";
+import { poetDisplayName } from "@/lib/poet-display";
 
 export const metadata = { title: "Poets by century" };
 
@@ -32,8 +33,10 @@ async function ByCenturyContent({ params }: { params: PageProps<"/[lang]/poets/b
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
           {poets.map((p) => (
             <Link key={p.id} href={`/${lang}/poets/${p.slug}`} className="card px-4 py-3 hover:border-[#c9b896]">
-              <div className="font-medium">{p.nicknameFa || p.nameFa}</div>
-              {poetFullName(p.nameFa, p.nicknameFa) ? <div className="text-sm text-muted mt-1">{poetFullName(p.nameFa, p.nicknameFa)}</div> : null}
+              <div className="font-medium">{poetDisplayName(p, locale)}</div>
+              {locale !== "en" && poetFullName(p.nameFa, p.nicknameFa) ? (
+                <div className="text-sm text-muted mt-1">{poetFullName(p.nameFa, p.nicknameFa)}</div>
+              ) : null}
             </Link>
           ))}
         </div>

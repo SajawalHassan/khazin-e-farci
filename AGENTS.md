@@ -29,6 +29,7 @@ When implementing or modifying frontend functionality:
 6. Test responsive layouts at desktop and mobile viewports.
 7. Fix any issues discovered and repeat the tests.
 8. Do not claim a feature works without actually testing it.
+9. When you are finished, stop the development server. Do not leave it running in the background once you're done — it is fine to use it during development, but stop it afterwards.
 
 Use existing project tests where available. Do not modify
 tests merely to make failing functionality pass.
