@@ -119,3 +119,16 @@ a:hover { color: var(--accent); }
   color: var(--muted);
   background: #fbf8f2;
 }
+.vocab-pos {
+  font-size: 0.72rem;
+  text-transform: capitalize;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: #dfd0b8;
+}
+.vocab-contextual {
+  padding: 0.35rem 0.65rem;
+  border-inline-start: 2px solid var(--accent);
+  background: #f6f0e4;
+  border-radius: 0 4px 4px 0;
+}

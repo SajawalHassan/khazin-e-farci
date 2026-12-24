@@ -51,6 +51,7 @@ export function classifyGeminiError(error: unknown): GeminiFailureKind {
   if (
     (status !== null && (status >= 500 || status === 404)) ||
     message.includes("503") ||
+    message.includes("502") ||
     message.includes("500") ||
     message.includes("404") ||
     message.includes("unavailable") ||

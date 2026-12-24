@@ -291,3 +291,94 @@ export const sourceCredits = pgTable("source_credits", {
   license: text("license"),
   requiredText: text("required_text"),
 });
+
+// Persistent, reusable global Persian-English dictionary (general lexical meanings only).
+export const globalDictionary = pgTable(
+  "global_dictionary",
+  {
+    wordKey: text("word_key").primaryKey(),
+    surfaceDisplay: text("surface_display").notNull(),
+    lemma: text("lemma"),
+    enEquivalent: text("en_equivalent").notNull(),
+    definition: text("definition").notNull(),
+    pos: text("pos").array().notNull(),
+    methodologyHash: text("methodology_hash").notNull(),
+    status: text("status").notNull().default("ready"), // pending|ready|failed
+    errorCode: text("error_code"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    promptVersion: text("prompt_version"),
+    modelVersion: text("model_version"),
+    provider: text("provider"),
+    sourceType: text("source_type").notNull().default("machine"), // human|machine|imported
+    isMachineLabeled: boolean("is_machine_labeled").notNull().default(true),
+    isActive: boolean("is_active").notNull().default(true),
+    sourcePoemId: integer("source_poem_id").references(() => poems.id, { onDelete: "set null" }),
+    seenCount: integer("seen_count").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("global_dictionary_status_idx").on(t.status),
+    index("global_dictionary_methodology_idx").on(t.methodologyHash),
+    index("global_dictionary_lemma_idx").on(t.lemma),
+  ],
+);
+
+// Per-poem cached vocabulary state and lease, independent of poem_translations.
+export const poemVocabularies = pgTable(
+  "poem_vocabularies",
+  {
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    locale: text("locale").notNull(),
+    sourceHash: text("source_hash"),
+    methodologyHash: text("methodology_hash"),
+    bodyFormat: text("body_format").notNull().default("words_json"),
+    bodyJson: jsonb("body_json"),
+    status: text("status").notNull().default("ready"), // pending|ready|failed
+    errorCode: text("error_code"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    promptVersion: text("prompt_version"),
+    provider: text("provider"),
+    modelVersion: text("model_version"),
+    sourceType: text("source_type").notNull().default("machine"),
+    isMachineLabeled: boolean("is_machine_labeled").notNull().default(true),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    qualityNotes: text("quality_notes"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.poemId, t.locale] }),
+    index("poem_vocabularies_locale_idx").on(t.locale),
+    index("poem_vocabularies_status_idx").on(t.status),
+  ],
+);
+
+// Per-poem layer: occurrences, grounding and poem-specific contextual meanings.
+// General lexical meanings live only in global_dictionary.
+export const poemVocabularyWords = pgTable(
+  "poem_vocabulary_words",
+  {
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    wordKey: text("word_key")
+      .notNull()
+      .references(() => globalDictionary.wordKey, { onDelete: "cascade" }),
+    surface: text("surface").notNull(),
+    occurrences: integer("occurrences").notNull().default(1),
+    unitKeys: text("unit_keys").array().notNull(),
+    contextExcerpt: text("context_excerpt"),
+    contextualMeaning: text("contextual_meaning"),
+    isPoemSpecific: boolean("is_poem_specific").notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.poemId, t.wordKey] }),
+    index("poem_vocabulary_words_word_key_idx").on(t.wordKey),
+  ],
+);

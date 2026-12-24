@@ -13,7 +13,7 @@ import {
   getPoetBySlug,
   getSourceCredits,
 } from "@/lib/db/queries";
-import { GenerateTranslationButton } from "@/components/generate-translation";
+import { GeneratePoemArtifacts } from "@/components/generate-translation";
 import { t, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
 import { poetDisplayName } from "@/lib/poet-display";
@@ -21,6 +21,11 @@ import { getTranslationConfig, TRANSLATION_LOCALE } from "@/lib/translations/con
 import { displayableTranslation } from "@/lib/translations/service";
 import { pgTranslationStore } from "@/lib/translations/store";
 import { buildCanonicalPoem, checkEligibility } from "@/lib/translations/units";
+import { getPoemVocabularyViews } from "@/lib/vocab/cache";
+import { getVocabularyConfig, getVocabularyMethodologyHash, VOCAB_LOCALE } from "@/lib/vocab/config";
+import { checkVocabularyEligibility, extractPoemVocabulary } from "@/lib/vocab/extract";
+import { displayablePoemVocabulary } from "@/lib/vocab/service";
+import { pgVocabularyStore } from "@/lib/vocab/store";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/poets/[slug]/[...path]">) {
   const { slug, path } = await params;
@@ -59,11 +64,31 @@ async function PathContent({ lang, poetSlug, pathParts }: { lang: Locale; poetSl
     ]);
 
     const canonical = buildCanonicalPoem(versesRows, poem.poemSummaryFa);
-    const eligibility = checkEligibility(canonical, getTranslationConfig());
-    const translationRow = lang === "en"
-      ? await pgTranslationStore.get(poem.id, TRANSLATION_LOCALE)
-      : null;
+    const translationConfig = getTranslationConfig();
+    const vocabConfig = getVocabularyConfig();
+    const eligibility = checkEligibility(canonical, translationConfig);
+    const extractedVocab = extractPoemVocabulary(canonical, {
+      includeStopwords: vocabConfig.includeStopwords,
+      minTokenLength: vocabConfig.minTokenLength,
+    });
+    const vocabWordKeys = extractedVocab.words.map((w) => w.wordKey);
+    const vocabEligibility = checkVocabularyEligibility(canonical, extractedVocab.words, vocabConfig);
+    const vocabMethodologyHash = getVocabularyMethodologyHash();
+    const [translationRow, vocabularyRow] = lang === "en"
+      ? await Promise.all([
+          pgTranslationStore.get(poem.id, TRANSLATION_LOCALE),
+          pgVocabularyStore.get(poem.id, VOCAB_LOCALE),
+        ])
+      : [null, null];
     const translation = translationRow ? displayableTranslation(translationRow, canonical) : null;
+    const vocabulary = vocabularyRow && displayablePoemVocabulary(
+      vocabularyRow,
+      vocabWordKeys,
+      extractedVocab.sourceHash,
+      vocabMethodologyHash,
+    )
+      ? await getPoemVocabularyViews(poem.id, vocabWordKeys)
+      : null;
     const visibleBreadcrumb = breadcrumb.filter((b) => b.fullUrl !== `/${poet.slug}`);
 
     return (
@@ -146,6 +171,44 @@ async function PathContent({ lang, poetSlug, pathParts }: { lang: Locale; poetSl
           )}
         </div>
 
+        {lang === "en" && (eligibility.eligible || vocabEligibility.eligible) ? (
+          <section className="space-y-3 border-t border-border pt-6">
+            <GeneratePoemArtifacts
+              poemId={poem.id}
+              translationReady={Boolean(translation)}
+              vocabularyReady={Boolean(vocabulary)}
+              translationEligible={eligibility.eligible}
+              vocabularyEligible={vocabEligibility.eligible}
+              labels={{
+                generate: t(lang, "generateTranslationAndVocabulary"),
+                generating: t(lang, "generatingTranslationAndVocabulary"),
+                translationFailed: t(lang, "translationFailed"),
+                translationRateLimit: t(lang, "translationRateLimit"),
+                translationTimeout: t(lang, "translationTimeout"),
+                vocabularyFailed: t(lang, "vocabularyFailed"),
+                vocabularyRateLimit: t(lang, "vocabularyRateLimit"),
+                vocabularyTimeout: t(lang, "vocabularyTimeout"),
+                regenerateTranslation: t(lang, "regenerateTranslation"),
+                regenerateVocabulary: t(lang, "regenerateVocabulary"),
+                retry: t(lang, "retryTranslation"),
+                retryVocabulary: t(lang, "retryVocabulary"),
+              }}
+            />
+            {!eligibility.eligible ? (
+              <p className="text-xs text-muted">
+                {t(lang, eligibility.reason === "no_units" ? "translationUnavailable" : "translationTooLong")}
+              </p>
+            ) : null}
+            {!vocabEligibility.eligible ? (
+              <p className="text-xs text-muted">
+                {t(lang, vocabEligibility.reason === "no_words" ? "vocabularyUnavailable"
+                  : vocabEligibility.reason === "too_many_words" ? "vocabularyTooManyWords"
+                  : "vocabularyTooLong")}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
         <section className="space-y-3 border-t border-border pt-6">
           <h2 className="text-lg font-semibold">{t(lang, "translation")}</h2>
           {translation ? (
@@ -159,27 +222,53 @@ async function PathContent({ lang, poetSlug, pathParts }: { lang: Locale; poetSl
             <>
               <p className="text-muted">{t(lang, "noTranslation")}</p>
               {lang === "en" ? (
-                eligibility.eligible ? (
-                  <GenerateTranslationButton
-                    id={poem.id}
-                    labels={{
-                      generate: t(lang, "generateTranslation"),
-                      generating: t(lang, "generatingTranslation"),
-                      failed: t(lang, "translationFailed"),
-                      rateLimit: t(lang, "translationRateLimit"),
-                      timeout: t(lang, "translationTimeout"),
-                      retry: t(lang, "retryTranslation"),
-                    }}
-                  />
-                ) : (
+                !eligibility.eligible ? (
                   <p className="text-xs text-muted">
                     {t(lang, eligibility.reason === "no_units" ? "translationUnavailable" : "translationTooLong")}
                   </p>
-                )
+                ) : null
               ) : (
                 <p className="text-xs text-muted">{t(lang, "translationArchitectureNote")}</p>
               )}
             </>
+          )}
+        </section>
+
+        <section className="space-y-4 border-t border-border pt-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold">{t(lang, "vocabulary")}</h2>
+            {vocabulary ? (
+              <>
+                <span className="pill">{t(lang, "machineVocabularyLabel")}</span>
+                <span className="text-xs text-muted">{vocabulary.length} {t(lang, "vocabularyCount")}</span>
+              </>
+            ) : null}
+          </div>
+          {vocabulary ? (
+            <ul className="grid grid-cols-1 md:grid-cols-2 gap-3" dir="ltr" lang="en">
+              {vocabulary.map((word) => (
+                <li key={word.wordKey} className="card p-3 space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-persian text-lg" dir="rtl" lang="fa">{word.surface}</span>
+                    <span className="flex flex-wrap gap-1">
+                      {word.pos.map((pos) => <span key={pos} className="pill vocab-pos">{pos.replace("_", " ")}</span>)}
+                    </span>
+                  </div>
+                  <div className="text-sm space-y-1">
+                    <div><span className="text-muted">{t(lang, "generalMeaning")}:</span> <strong>{word.enEquivalent}</strong></div>
+                    <div className="text-muted text-xs">{word.definition}</div>
+                  </div>
+                  {word.isPoemSpecific && word.contextualMeaning ? (
+                    <div className="vocab-contextual text-sm">
+                      <span className="text-xs font-medium text-muted">{t(lang, "inThisPoem")}:</span>{" "}
+                      {word.contextualMeaning}
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted">{t(lang, "noVocabulary")}</p>
           )}
         </section>
 
