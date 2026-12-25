@@ -88,13 +88,25 @@ export async function generatePoemTranslation(
       poetNameFa: poet?.nicknameFa ?? poet?.nameFa ?? "",
       metre: poemRow.metre,
     });
-    const generate: NonNullable<ServiceDeps["generate"]> = opts.generate ?? ((input, deps) =>
-      generateTranslationWithFallback(
-        { ...input, responseSchema: GeminiTranslationResponseSchema, jsonSchema: GEMINI_RESPONSE_JSON_SCHEMA },
-        deps,
-      ));
-    const { model, response } = await generate(prompt, opts.generateDeps);
-    const body = validateGeminiTranslation(response, canonical);
+    let model: string;
+    let body: StoredTranslationBody;
+    if (opts.generate) {
+      const result = await opts.generate(prompt, opts.generateDeps);
+      model = result.model;
+      body = validateGeminiTranslation(result.response, canonical);
+    } else {
+      const result = await generateTranslationWithFallback(
+        {
+          ...prompt,
+          responseSchema: GeminiTranslationResponseSchema,
+          jsonSchema: GEMINI_RESPONSE_JSON_SCHEMA,
+          validate: (res) => validateGeminiTranslation(res, canonical),
+        },
+        opts.generateDeps,
+      );
+      model = result.model;
+      body = result.response;
+    }
     await store.complete({
       poemId,
       locale: TRANSLATION_LOCALE,

@@ -26,6 +26,7 @@ import {
   validateDictionaryResponse,
   validateStoredPoemVocabulary,
   type DisplayableDictionaryEntry,
+  type ValidatedDictionaryEntry,
 } from "./validate";
 
 export type VocabGenerateInput =
@@ -43,23 +44,6 @@ export type ServiceDeps = {
 };
 
 export type ServiceResult = { status: number; body: VocabularyResponse };
-
-async function defaultGenerate(input: VocabGenerateInput, deps?: GeneratorDeps) {
-  if (input.kind === "dictionary") {
-    return generateTranslationWithFallback({
-      system: input.system,
-      user: input.user,
-      responseSchema: VocabularyDictionaryResponseSchema,
-      jsonSchema: VOCABULARY_DICTIONARY_JSON_SCHEMA,
-    }, deps);
-  }
-  return generateTranslationWithFallback({
-    system: input.system,
-    user: input.user,
-    responseSchema: VocabularyContextualResponseSchema,
-    jsonSchema: VOCABULARY_CONTEXTUAL_JSON_SCHEMA,
-  }, deps);
-}
 
 function readyResponse(
   views: VocabularyWordView[],
@@ -132,7 +116,6 @@ export async function generatePoemVocabulary(
   } & ServiceDeps = {},
 ): Promise<ServiceResult> {
   const store = opts.store ?? pgVocabularyStore;
-  const generate = opts.generate ?? defaultGenerate;
   const config = opts.config ?? getVocabularyConfig();
   const now = opts.now ?? Date.now;
   const sleep = opts.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -227,14 +210,33 @@ export async function generatePoemVocabulary(
         await renewLease();
         const prompt = buildDictionaryPrompt(chunk, context);
         try {
-          const { model: usedModel, response } = await generate(
-            { kind: "dictionary", system: prompt.system, user: prompt.user },
-            opts.generateDeps,
-          );
-          const validated = validateDictionaryResponse(
-            VocabularyDictionaryResponseSchema.parse(response),
-            new Map(chunk.map((w) => [w.wordKey, w])),
-          );
+          const expectedMap = new Map(chunk.map((w) => [w.wordKey, w]));
+          let usedModel: string;
+          let validated: ValidatedDictionaryEntry[];
+          if (opts.generate) {
+            const result = await opts.generate(
+              { kind: "dictionary", system: prompt.system, user: prompt.user },
+              opts.generateDeps,
+            );
+            usedModel = result.model;
+            validated = validateDictionaryResponse(
+              VocabularyDictionaryResponseSchema.parse(result.response),
+              expectedMap,
+            );
+          } else {
+            const result = await generateTranslationWithFallback(
+              {
+                system: prompt.system,
+                user: prompt.user,
+                responseSchema: VocabularyDictionaryResponseSchema,
+                jsonSchema: VOCABULARY_DICTIONARY_JSON_SCHEMA,
+                validate: (res) => validateDictionaryResponse(res, expectedMap),
+              },
+              opts.generateDeps,
+            );
+            usedModel = result.model;
+            validated = result.response;
+          }
           await store.completeDictionaryEntries(validated.map((e) => ({
             ...e,
             methodologyHash: dictionaryHash,
@@ -303,17 +305,41 @@ export async function generatePoemVocabulary(
       for (const chunk of chunks(pendingContext, config.contextBatchSize)) {
         await renewLease();
         const prompt = buildContextualPrompt(chunk, context);
-        const { model: usedModel, response } = await generate(
-          { kind: "contextual", system: prompt.system, user: prompt.user },
-          opts.generateDeps,
-        );
-        const validated = validateContextualResponse(
-          VocabularyContextualResponseSchema.parse(response),
-          new Set(chunk.map((w) => w.wordKey)),
-        );
-        for (const [key, value] of validated) contextualByKey.set(key, value);
+        const expectedKeys = new Set(chunk.map((w) => w.wordKey));
+        let usedModel: string;
+        let validated: Map<string, { contextualMeaning: string | null; isPoemSpecific: boolean }>;
+        if (opts.generate) {
+          const result = await opts.generate(
+            { kind: "contextual", system: prompt.system, user: prompt.user },
+            opts.generateDeps,
+          );
+          usedModel = result.model;
+          validated = validateContextualResponse(
+            VocabularyContextualResponseSchema.parse(result.response),
+            expectedKeys,
+          );
+        } else {
+          const result = await generateTranslationWithFallback(
+            {
+              system: prompt.system,
+              user: prompt.user,
+              responseSchema: VocabularyContextualResponseSchema,
+              jsonSchema: VOCABULARY_CONTEXTUAL_JSON_SCHEMA,
+              validate: (res) => validateContextualResponse(res, expectedKeys),
+            },
+            opts.generateDeps,
+          );
+          usedModel = result.model;
+          validated = result.response;
+        }
+        for (const w of chunk) {
+          contextualByKey.set(w.wordKey, validated.get(w.wordKey) ?? {
+            contextualMeaning: null,
+            isPoemSpecific: false,
+          });
+        }
         model = usedModel;
-        // Persist each chunk so a later retry resumes instead of paying for it again.
+        // Persist every word in completed chunks so retries skip ordinary words too.
         await store.saveWordProgress(poemId, extracted.words
           .filter((w) => contextualByKey.has(w.wordKey))
           .map((w) => ({ ...w, ...contextualByKey.get(w.wordKey)! })));

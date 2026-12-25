@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { generateTranslationWithFallback } from "@/lib/translations/gemini";
+import { generateTranslationWithFallback, TranslationGenerationError } from "@/lib/translations/gemini";
 import {
   createModelHealth,
   getSharedModelHealth,
@@ -42,6 +42,7 @@ describe("model health tracker", () => {
         models: ["m1", "m2", "m3"],
         modelHealth: health,
         now: () => time,
+        sleep: async () => {},
         callModel: async ({ model }) => {
           firstAttempted.push(model);
           if (model === "m1") throw Object.assign(new Error("429 RESOURCE_EXHAUSTED"), { status: 429 });
@@ -52,7 +53,7 @@ describe("model health tracker", () => {
     );
 
     expect(first.model).toBe("m3");
-    expect(firstAttempted).toEqual(["m1", "m2", "m3"]);
+    expect(firstAttempted).toEqual(["m1", "m2", "m2", "m3"]);
     expect(isModelCoolingDown(health, "m1", time)).toBe(true);
     expect(isModelCoolingDown(health, "m2", time)).toBe(true);
     expect(health.get("m1")).toEqual({ until: time + 60_000, kind: "rate_limit" });
@@ -128,6 +129,7 @@ describe("model health tracker", () => {
         models: ["m1", "m2", "m3"],
         modelHealth: health,
         now: () => time,
+        sleep: async () => {},
         callModel: async ({ model }) => {
           attempted.push(model);
           if (model === "m3") throw Object.assign(new Error("503 unavailable"), { status: 503 });
@@ -138,7 +140,7 @@ describe("model health tracker", () => {
     );
 
     expect(res.model).toBe("m2");
-    expect(attempted).toEqual(["m3", "m2"]);
+    expect(attempted).toEqual(["m3", "m3", "m2"]);
     expect(isModelCoolingDown(health, "m2", time)).toBe(false);
     expect(isModelCoolingDown(health, "m3", time)).toBe(true);
     expect(isModelCoolingDown(health, "m1", time)).toBe(true);
@@ -308,5 +310,114 @@ describe("model health tracker", () => {
     expect(second.model).toBe("shared-b");
     expect(secondAttempted).toEqual(["shared-b"]);
     expect(getSharedModelHealth()).toBe((globalThis as Record<symbol, unknown>)[Symbol.for("khazin.gemini.modelHealth")]);
+  });
+
+  it("retries and falls back without cooldown when output validation fails", async () => {
+    const time = 1_000;
+    const health = createModelHealth();
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const attempts: string[] = [];
+    const result = await generateTranslationWithFallback(
+      {
+        system: "s",
+        user: "u",
+        validate: (res) => {
+          if (res.summary === "echo") {
+            throw new TranslationGenerationError("untranslated_output", "echoed Persian");
+          }
+          return { checked: true, summary: res.summary };
+        },
+      },
+      {
+        models: ["m1", "m2"],
+        modelHealth: health,
+        now: () => time,
+        callModel: async ({ model, structured }) => {
+          attempts.push(`${model}:${structured}`);
+          if (model === "m1") return { ...validResponse, summary: "echo" };
+          return validResponse;
+        },
+      },
+    );
+
+    expect(result.model).toBe("m2");
+    expect(result.response).toEqual({ checked: true, summary: validResponse.summary });
+    expect(attempts).toEqual(["m1:true", "m1:false", "m2:true"]);
+    expect(isModelCoolingDown(health, "m1", time)).toBe(false);
+
+    await expect(
+      generateTranslationWithFallback(
+        {
+          system: "s",
+          user: "u",
+          validate: () => {
+            throw new TranslationGenerationError("contextual_key_mismatch", "bad key");
+          },
+        },
+        {
+          models: ["m1"],
+          modelHealth: health,
+          now: () => time,
+          callModel: async () => validResponse,
+        },
+      ),
+    ).rejects.toMatchObject({ code: "contextual_key_mismatch" });
+    expect(isModelCoolingDown(health, "m1", time)).toBe(false);
+  });
+
+  it("retries transient 503 once with structured mode before cooling down, but skips retry for 404/timeout", async () => {
+    const time = 1_000;
+    const health = createModelHealth();
+    const sleeps: number[] = [];
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const transientCalls: string[] = [];
+    const recovered = await generateTranslationWithFallback(
+      { system: "s", user: "u" },
+      {
+        models: ["m1", "m2"],
+        modelHealth: health,
+        now: () => time,
+        sleep: async (ms) => {
+          sleeps.push(ms);
+        },
+        callModel: async ({ model, structured }) => {
+          transientCalls.push(`${model}:${structured}`);
+          if (transientCalls.length === 1) throw Object.assign(new Error("503 Service Unavailable"), { status: 503 });
+          return validResponse;
+        },
+      },
+    );
+    expect(recovered.model).toBe("m1");
+    expect(transientCalls).toEqual(["m1:true", "m1:true"]);
+    expect(sleeps).toEqual([400]);
+    expect(isModelCoolingDown(health, "m1", time)).toBe(false);
+
+    const nonTransientCalls: string[] = [];
+    const fallback = await generateTranslationWithFallback(
+      { system: "s", user: "u" },
+      {
+        models: ["missing", "slow", "good"],
+        modelHealth: health,
+        now: () => time,
+        sleep: async () => {
+          sleeps.push(999);
+        },
+        callModel: async ({ model }) => {
+          nonTransientCalls.push(model);
+          if (model === "missing") throw Object.assign(new Error("404 NOT_FOUND"), { status: 404 });
+          if (model === "slow") throw new Error("This operation was aborted");
+          return validResponse;
+        },
+      },
+    );
+    expect(fallback.model).toBe("good");
+    expect(nonTransientCalls).toEqual(["missing", "slow", "good"]);
+    expect(sleeps).toEqual([400]);
+    expect(isModelCoolingDown(health, "missing", time)).toBe(true);
+    expect(isModelCoolingDown(health, "slow", time)).toBe(true);
   });
 });

@@ -41,6 +41,7 @@ export function buildTranslationPrompt(poem: CanonicalPoem, context: {
     "You are a careful translator of classical Persian poetry into English.",
     "Rules:",
     "- Translate the verse text faithfully and idiomatically; preserve meaning, imagery, and tone.",
+    "- Write every string in `couplets[].lines` in English only (including embedded Arabic quotes, prayers, or sayings); never copy Persian or Arabic script verbatim.",
     "- Do not add footnotes, explanations, introductions, or moralizing.",
     "- Keep the exact number of units and exact line count within each unit.",
     "- Return every unit key exactly as provided, in the same order.",

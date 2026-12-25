@@ -466,4 +466,47 @@ describe("poem vocabulary service", () => {
     // Only the remaining contextual chunks were generated after the retry.
     expect(contextCalls).toBe(Math.ceil((second.body.words?.length ?? 0) / cfg.contextBatchSize) + 1);
   });
+
+  it("persists ordinary non-specific words from completed contextual chunks so retries skip them", async () => {
+    const { store, loadViews, wordsByPoem } = makeStore();
+    const cfg = { ...getVocabularyConfig(), contextBatchSize: 3 };
+    const seenContextChunks: string[][] = [];
+    let contextCalls = 0;
+
+    const generate = vi.fn(async (input: VocabGenerateInput) => {
+      if (input.kind === "dictionary") {
+        const words = JSON.parse(input.user.slice(input.user.indexOf("["), input.user.lastIndexOf("]") + 1)) as Array<{ wordKey: string }>;
+        return {
+          model: "m",
+          response: {
+            words: words.map(({ wordKey }, i) => ({
+              wordKey,
+              enEquivalent: `eq ${i}`,
+              definition: `Lexical definition ${i}.`,
+              pos: ["noun"],
+            })),
+          },
+        };
+      }
+      contextCalls++;
+      const words = JSON.parse(input.user.slice(input.user.indexOf("["), input.user.lastIndexOf("]") + 1)) as Array<{ wordKey: string }>;
+      seenContextChunks.push(words.map((w) => w.wordKey));
+      if (contextCalls === 2) throw new Error("transient provider error");
+      // Return NO poem-specific words for chunk 1; all 3 should still be persisted.
+      return { model: "m", response: { words: [] } };
+    });
+
+    const first = await generatePoemVocabulary(2625, { ip: "1.2.3.4", store, generate, loadViews, config: cfg });
+    expect(first.status).toBe(502);
+    const savedAfterFailure = wordsByPoem.get(2625) ?? [];
+    expect(savedAfterFailure).toHaveLength(cfg.contextBatchSize);
+    expect(savedAfterFailure.every((w) => w.isPoemSpecific === false && w.contextualMeaning === null)).toBe(true);
+
+    const savedKeys = new Set(savedAfterFailure.map((w) => w.wordKey));
+    const second = await generatePoemVocabulary(2625, { ip: "1.2.3.4", store, generate, loadViews, config: cfg });
+    expect(second.status).toBe(200);
+    // Retried chunks must never re-send words from the already-completed chunk 1.
+    const retriedKeys = seenContextChunks.slice(2).flat();
+    expect(retriedKeys.some((k) => savedKeys.has(k))).toBe(false);
+  });
 });

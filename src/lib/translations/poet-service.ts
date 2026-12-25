@@ -112,13 +112,25 @@ export async function generatePoetDescription(
 
   try {
     const prompt = buildPoetDescriptionPrompt(canonical);
-    const generate: NonNullable<PoetServiceDeps["generate"]> = opts.generate ?? ((input, deps) =>
-      generateTranslationWithFallback(
-        { ...input, responseSchema: PoetGeminiResponseSchema, jsonSchema: POET_GEMINI_RESPONSE_JSON_SCHEMA },
-        deps,
-      ));
-    const { model, response } = await generate(prompt, opts.generateDeps);
-    const body = validatePoetGeminiResponse(response, canonical);
+    let model: string;
+    let body: PoetDescriptionBody;
+    if (opts.generate) {
+      const result = await opts.generate(prompt, opts.generateDeps);
+      model = result.model;
+      body = validatePoetGeminiResponse(result.response, canonical);
+    } else {
+      const result = await generateTranslationWithFallback(
+        {
+          ...prompt,
+          responseSchema: PoetGeminiResponseSchema,
+          jsonSchema: POET_GEMINI_RESPONSE_JSON_SCHEMA,
+          validate: (res) => validatePoetGeminiResponse(res, canonical),
+        },
+        opts.generateDeps,
+      );
+      model = result.model;
+      body = result.response;
+    }
     await store.complete({
       poetId,
       locale: TRANSLATION_LOCALE,

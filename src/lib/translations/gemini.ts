@@ -1,7 +1,14 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { getTranslationConfig } from "./config";
-import { classifyGeminiError, canFallbackToNextModel, getGeminiModels, type GeminiFailureKind } from "./models";
+import {
+  classifyGeminiError,
+  canFallbackToNextModel,
+  describeUnavailableReason,
+  getGeminiModels,
+  isTransientUnavailableError,
+  type GeminiFailureKind,
+} from "./models";
 import {
   getModelCooldownEntry,
   getSharedModelHealth,
@@ -97,17 +104,27 @@ export type GeneratorDeps = {
   models?: string[];
   now?: () => number;
   modelHealth?: ModelHealth;
+  sleep?: (ms: number) => Promise<void>;
 };
 
-export async function generateTranslationWithFallback<T = GeminiTranslationResponse>(
-  input: { system: string; user: string; responseSchema?: z.ZodType<T>; jsonSchema?: unknown },
+const TRANSIENT_RETRY_DELAY_MS = 400;
+
+export async function generateTranslationWithFallback<T = GeminiTranslationResponse, R = T>(
+  input: {
+    system: string;
+    user: string;
+    responseSchema?: z.ZodType<T>;
+    jsonSchema?: unknown;
+    validate?: (parsed: T) => R;
+  },
   deps: GeneratorDeps = {},
-): Promise<{ model: string; response: T }> {
+): Promise<{ model: string; response: R }> {
   const config = getTranslationConfig();
   const models = deps.models ?? getGeminiModels();
   const callModel = deps.callModel ?? callGeminiModel;
   const now = deps.now ?? Date.now;
   const health = deps.modelHealth ?? getSharedModelHealth();
+  const sleep = deps.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
   const startTime = now();
   const deadline = startTime + config.totalTimeoutMs;
   const responseSchema = (input.responseSchema ?? GeminiTranslationResponseSchema) as unknown as z.ZodType<T>;
@@ -123,7 +140,7 @@ export async function generateTranslationWithFallback<T = GeminiTranslationRespo
     }
   }
 
-  const tryModels = async (candidates: readonly string[]): Promise<{ model: string; response: T } | null> => {
+  const tryModels = async (candidates: readonly string[]): Promise<{ model: string; response: R } | null> => {
     for (const model of candidates) {
       if (attemptedModels.has(model)) continue;
       if (now() >= deadline) {
@@ -131,17 +148,23 @@ export async function generateTranslationWithFallback<T = GeminiTranslationRespo
         return null;
       }
       attemptedModels.add(model);
-      const timeoutMs = Math.max(1000, Math.min(config.requestTimeoutMs, deadline - now()));
+      let transientRetried = false;
+      let structured = true;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const structured = attempt === 0;
+        if (now() >= deadline) {
+          lastCode = "generation_timeout";
+          break;
+        }
+        const timeoutMs = Math.max(1000, Math.min(config.requestTimeoutMs, deadline - now()));
         const startedAt = now();
         let failureKind: GeminiFailureKind | null = null;
         let rawError: unknown = null;
+        let validatingOutput = false;
         try {
           const parsed = await callModel({
             model,
             system: input.system,
-            user: attempt === 0 ? input.user : `${input.user}\n\nReturn ONLY the requested JSON object.`,
+            user: structured ? input.user : `${input.user}\n\nReturn ONLY the requested JSON object.`,
             timeoutMs,
             structured,
             jsonSchema: input.jsonSchema,
@@ -151,22 +174,46 @@ export async function generateTranslationWithFallback<T = GeminiTranslationRespo
             lastCode = "invalid_translation_shape";
             failureKind = "bad_output";
           } else {
+            validatingOutput = true;
+            const validated = input.validate ? input.validate(response.data) : (response.data as unknown as R);
             recordModelSuccess(health, model);
             console.info(`[translation] model=${model} ok in ${now() - startedAt}ms`);
-            return { model, response: response.data };
+            return { model, response: validated };
           }
         } catch (err) {
           rawError = err;
           if (err instanceof TranslationGenerationError) {
             lastCode = err.code;
             if (!err.retryable) throw err;
-            failureKind = err.code === "invalid_json" || err.code === "empty_response" ? "bad_output" : classifyGeminiError(err);
+            failureKind =
+              validatingOutput || err.code === "invalid_json" || err.code === "empty_response"
+                ? "bad_output"
+                : classifyGeminiError(err);
+          } else if (validatingOutput) {
+            throw err;
           } else {
             failureKind = classifyGeminiError(err);
             lastCode = `provider_${failureKind}`;
           }
         }
         const finishedAt = now();
+        const shouldRetryTransient =
+          !transientRetried &&
+          failureKind === "unavailable" &&
+          isTransientUnavailableError(rawError) &&
+          deadline - finishedAt > 2000;
+        const reasonDetail = failureKind === "unavailable" ? describeUnavailableReason(rawError) : "";
+        const detailSuffix = reasonDetail ? ` ${reasonDetail}` : "";
+
+        if (shouldRetryTransient) {
+          transientRetried = true;
+          console.warn(
+            `[translation] model=${model} attempt=${attempt + 1} failed (${lastCode}${detailSuffix}) in ${finishedAt - startedAt}ms (retrying in ${TRANSIENT_RETRY_DELAY_MS}ms)`,
+          );
+          await sleep(TRANSIENT_RETRY_DELAY_MS);
+          continue;
+        }
+
         let cooldownNote = "";
         if (failureKind === "rate_limit" || failureKind === "unavailable") {
           const defaultCooldownMs =
@@ -180,12 +227,13 @@ export async function generateTranslationWithFallback<T = GeminiTranslationRespo
           const cooldownSec = Math.ceil(Math.max(0, until - finishedAt) / 1000);
           cooldownNote = ` (cooldown ${cooldownSec}s)`;
         }
-        console.warn(`[translation] model=${model} attempt=${attempt + 1} failed (${lastCode}) in ${finishedAt - startedAt}ms${cooldownNote}`);
+        console.warn(`[translation] model=${model} attempt=${attempt + 1} failed (${lastCode}${detailSuffix}) in ${finishedAt - startedAt}ms${cooldownNote}`);
         if (failureKind === "auth") {
           throw new TranslationGenerationError("auth_error", "Gemini API key was rejected", false);
         }
         if (failureKind && !canFallbackToNextModel(failureKind)) break;
         if (failureKind !== "bad_output") break;
+        structured = false;
         if (now() >= deadline) break;
       }
     }
