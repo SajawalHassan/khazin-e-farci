@@ -56,14 +56,12 @@ async function SearchContent({
   return (
     <div className="search-page">
       <header className="page-head">
-        <p className="kicker">{t(locale, "searchEyebrow")}</p>
         <h1 className="page-title">{t(locale, "search")}</h1>
-        <p className="page-lede">{t(locale, "searchLead")}</p>
       </header>
 
       <form className="search-desk" action={`/${lang}/search`} method="get">
         <div className="search-field search-field-q">
-          <label htmlFor="search-q" className="field-label">
+          <label htmlFor="search-q" className="sr-only">
             {t(locale, "searchLabel")}
           </label>
           <input
@@ -78,7 +76,7 @@ async function SearchContent({
           />
         </div>
         <div className="search-field search-field-poet">
-          <label htmlFor="search-poet" className="field-label">
+          <label htmlFor="search-poet" className="sr-only">
             {t(locale, "filterByPoet")}
           </label>
           <select id="search-poet" className="search-select" name="poet" defaultValue={poet}>
@@ -97,7 +95,6 @@ async function SearchContent({
           </span>
         </button>
       </form>
-      <p className="micro-note search-scope">{t(locale, "searchScopeNote")}</p>
 
       {q ? (
         <section className="search-results" aria-labelledby="results-heading">
@@ -152,9 +149,7 @@ async function SearchContent({
             </ol>
           )}
         </section>
-      ) : (
-        <p className="search-prompt">{t(locale, "searchPrompt")}</p>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -160,59 +160,62 @@ export function GeneratePoemArtifacts({
     setStates((prev) => ({ ...prev, [kind]: next }));
   }, []);
 
-  const runArtifact = useCallback(async (kind: ArtifactKind) => {
-    if (kind === "translation" && !translationEligible) return;
-    if (kind === "vocabulary" && !vocabularyEligible) return;
-    const endpoint = ENDPOINTS[kind];
-    const failedLabel = kind === "translation" ? labels.translationFailed : labels.vocabularyFailed;
-    const rateLimitLabel = kind === "translation" ? labels.translationRateLimit : labels.vocabularyRateLimit;
-    const timeoutLabel = kind === "translation" ? labels.translationTimeout : labels.vocabularyTimeout;
-    setArtifact(kind, { phase: "generating", error: null, retryable: true });
+  const runArtifact = useCallback(
+    async (kind: ArtifactKind) => {
+      if (kind === "translation" && !translationEligible) return;
+      if (kind === "vocabulary" && !vocabularyEligible) return;
+      const endpoint = ENDPOINTS[kind];
+      const failedLabel = kind === "translation" ? labels.translationFailed : labels.vocabularyFailed;
+      const rateLimitLabel = kind === "translation" ? labels.translationRateLimit : labels.vocabularyRateLimit;
+      const timeoutLabel = kind === "translation" ? labels.translationTimeout : labels.vocabularyTimeout;
+      setArtifact(kind, { phase: "generating", error: null, retryable: true });
 
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ poemId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (data.status === "ready") {
-        setArtifact(kind, { phase: "idle", error: null, retryable: true });
-        scheduleRefresh();
-        return;
-      }
-      if (data.status === "pending") {
-        for (let attempt = 0; attempt < 36; attempt++) {
-          await new Promise((resolve) => setTimeout(resolve, 2500));
-          if (!mounted.current) return;
-          const poll = await fetch(`${endpoint}?poemId=${poemId}`, { cache: "no-store" });
-          const pollData = await poll.json().catch(() => ({}));
-          if (pollData.status === "ready") {
-            setArtifact(kind, { phase: "idle", error: null, retryable: true });
-            scheduleRefresh();
-            return;
-          }
-          if (pollData.status === "failed") {
-            setArtifact(kind, {
-              phase: "error",
-              error: pollData.error === "rate_limit_exceeded" ? rateLimitLabel : failedLabel,
-              retryable: pollData.retryable !== false,
-            });
-            return;
-          }
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ poemId }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.status === "ready") {
+          setArtifact(kind, { phase: "idle", error: null, retryable: true });
+          scheduleRefresh();
+          return;
         }
-        setArtifact(kind, { phase: "error", error: timeoutLabel, retryable: true });
-        return;
+        if (data.status === "pending") {
+          for (let attempt = 0; attempt < 36; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            if (!mounted.current) return;
+            const poll = await fetch(`${endpoint}?poemId=${poemId}`, { cache: "no-store" });
+            const pollData = await poll.json().catch(() => ({}));
+            if (pollData.status === "ready") {
+              setArtifact(kind, { phase: "idle", error: null, retryable: true });
+              scheduleRefresh();
+              return;
+            }
+            if (pollData.status === "failed") {
+              setArtifact(kind, {
+                phase: "error",
+                error: pollData.error === "rate_limit_exceeded" ? rateLimitLabel : failedLabel,
+                retryable: pollData.retryable !== false,
+              });
+              return;
+            }
+          }
+          setArtifact(kind, { phase: "error", error: timeoutLabel, retryable: true });
+          return;
+        }
+        setArtifact(kind, {
+          phase: "error",
+          error: res.status === 429 || data.error === "rate_limit_exceeded" ? rateLimitLabel : failedLabel,
+          retryable: res.status !== 422 && data.retryable !== false,
+        });
+      } catch {
+        setArtifact(kind, { phase: "error", error: failedLabel, retryable: true });
       }
-      setArtifact(kind, {
-        phase: "error",
-        error: res.status === 429 || data.error === "rate_limit_exceeded" ? rateLimitLabel : failedLabel,
-        retryable: res.status !== 422 && data.retryable !== false,
-      });
-    } catch {
-      setArtifact(kind, { phase: "error", error: failedLabel, retryable: true });
-    }
-  }, [poemId, translationEligible, vocabularyEligible, labels, scheduleRefresh, setArtifact]);
+    },
+    [poemId, translationEligible, vocabularyEligible, labels, scheduleRefresh, setArtifact],
+  );
 
   const handleGenerate = useCallback(() => {
     const tasks: Array<Promise<void>> = [];

@@ -27,7 +27,9 @@ async function CategoryViewContent({ lang, poet, category }: CategoryViewProps) 
     getCategoryPoems(category.id),
     getCategoryBreadcrumb(category.id),
   ]);
-  const visibleBreadcrumb = breadcrumb.filter((b) => b.fullUrl !== `/${poet.slug}`);
+  const visibleBreadcrumb = breadcrumb.filter(
+    (b) => b.id !== category.id && b.fullUrl !== `/${poet.slug}`,
+  );
   const rtl = localeDir(lang) === "rtl";
   const forwardArrow = rtl ? "←" : "→";
 
@@ -43,16 +45,9 @@ async function CategoryViewContent({ lang, poet, category }: CategoryViewProps) 
             </Link>
           </span>
         ))}
-        <span className="crumb-part">
-          <span className="crumb-sep" aria-hidden="true">/</span>
-          <span className="crumb-current fa-title" dir="rtl" lang="fa" aria-current="page">
-            {category.titleFa}
-          </span>
-        </span>
       </nav>
 
       <header className="category-head">
-        <p className="kicker">{t(lang, "category")}</p>
         <h1 className="category-title" dir="rtl" lang="fa">
           {category.titleFa}
         </h1>

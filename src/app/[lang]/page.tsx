@@ -1,24 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import {
-  getArchiveStats,
-  getCuratedPoems,
-  getPoetCenturies,
-  getPoets,
-} from "@/lib/db/queries";
+import { getArchiveStats, getCuratedPoems, getPoetCenturies, getPoets } from "@/lib/db/queries";
 import { HOME_EXCERPT_URLS, pickFeaturedPoets } from "@/lib/editorial";
 import { t, localeDir, type Locale } from "@/lib/i18n";
-import {
-  formatCenturyLabel,
-  formatNumber,
-  formatPoetLife,
-  localizeDigits,
-} from "@/lib/display";
+import { formatCenturyLabel, formatNumber, formatPoetLife, localizeDigits } from "@/lib/display";
 import { poetDisplayName } from "@/lib/poet-display";
 import { poetHref } from "@/lib/routes";
 import { centuryFromYear } from "@/lib/text";
-import { CornerMotif, Rosette, RuleOrnament } from "@/components/motifs";
+import { CornerMotif } from "@/components/motifs";
 
 export default function HomePage(props: PageProps<"/[lang]">) {
   return (
@@ -51,10 +41,6 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
     <div className="home-page">
       <section className="frontispiece" aria-labelledby="home-title">
         <div className="frontispiece-text">
-          <p className="kicker">
-            <span className="kicker-rule" aria-hidden="true" />
-            {t(locale, "heroEyebrow")}
-          </p>
           <h1 id="home-title" className="hero-title">
             {t(locale, "heroTitle")}
           </h1>
@@ -70,20 +56,6 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
               {t(locale, "searchVerses")}
             </Link>
           </div>
-          <dl className="archive-ledger">
-            <div className="archive-stat">
-              <dt>{t(locale, "statPoets")}</dt>
-              <dd>{formatNumber(stats.poets, locale)}</dd>
-            </div>
-            <div className="archive-stat">
-              <dt>{t(locale, "statPoems")}</dt>
-              <dd>{formatNumber(stats.poems, locale)}</dd>
-            </div>
-            <div className="archive-stat">
-              <dt>{t(locale, "statCenturies")}</dt>
-              <dd>{formatNumber(centuries.length, locale)}</dd>
-            </div>
-          </dl>
         </div>
 
         <figure className="frontispiece-plate">
@@ -103,7 +75,6 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
             />
           </div>
           <figcaption className="plate-caption">
-            <Rosette className="plate-caption-mark" />
             <span>{t(locale, "plateCaption")}</span>
           </figcaption>
         </figure>
@@ -113,19 +84,14 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
         <section className="excerpts" aria-labelledby="excerpts-title">
           <header className="section-head">
             <div className="section-heading">
-              <p className="kicker">{t(locale, "readingRoom")}</p>
               <h2 id="excerpts-title" className="section-title">
                 {t(locale, "featuredReading")}
               </h2>
             </div>
-            <p className="section-lede">{t(locale, "excerptsLead")}</p>
           </header>
           <div className="excerpt-list">
             {readableExcerpts.map((excerpt, index) => (
               <article className="excerpt" key={excerpt.id}>
-                <p className="excerpt-folio" aria-hidden="true">
-                  {folioNumber(index, locale)}
-                </p>
                 <p className="excerpt-poet">
                   <Link href={`/${lang}/poets/${excerpt.poetSlug}`}>
                     {poetDisplayName(
@@ -138,19 +104,15 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
                     )}
                   </Link>
                 </p>
-                <h3 className="excerpt-title fa-title" dir="rtl" lang="fa">
-                  {excerpt.titleFa}
-                </h3>
-                <div className="excerpt-verses fa-poetry" dir="rtl" lang="fa">
-                  {excerpt.lines.map((line, i) => (
-                    <p key={i}>{line}</p>
-                  ))}
-                </div>
-                <Link className="excerpt-link" href={poetHref(lang, excerpt.fullUrl)}>
-                  {t(locale, "readFullPoem")}
-                  <span className="action-arrow" aria-hidden="true">
-                    {forwardArrow}
-                  </span>
+                <Link href={poetHref(lang, excerpt.fullUrl)} className="hover:bg-black/10 px-4 py-4 rounded-md">
+                  <h3 className="excerpt-title fa-title" dir="rtl" lang="fa">
+                    {excerpt.titleFa}
+                  </h3>
+                  <div className="excerpt-verses fa-poetry" dir="rtl" lang="fa">
+                    {excerpt.lines.map((line, i) => (
+                      <p key={i}>{line}</p>
+                    ))}
+                  </div>
                 </Link>
               </article>
             ))}
@@ -162,7 +124,6 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
         <section className="featured-poets" aria-labelledby="featured-poets-title">
           <header className="section-head">
             <div className="section-heading">
-              <p className="kicker">{t(locale, "directoryKicker")}</p>
               <h2 id="featured-poets-title" className="section-title">
                 {t(locale, "featuredPoets")}
               </h2>
@@ -201,15 +162,10 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
                   <div className="ledger-meta">
                     {life ? <span className="ledger-dates">{life}</span> : null}
                     {century ? (
-                      <Link
-                        className="ledger-century"
-                        href={`/${lang}/poets/by-century/${century}`}
-                      >
+                      <Link className="ledger-century" href={`/${lang}/poets/by-century/${century}`}>
                         {formatCenturyLabel(century, locale)}
                       </Link>
-                    ) : (
-                      <span className="ledger-century">{t(locale, "centuryUnknown")}</span>
-                    )}
+                    ) : null}
                   </div>
                 </li>
               );
@@ -222,24 +178,16 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
         <section className="centuries" id="centuries" aria-labelledby="centuries-title">
           <header className="section-head">
             <div className="section-heading">
-              <p className="kicker">{t(locale, "readingRoom")}</p>
               <h2 id="centuries-title" className="section-title">
                 {t(locale, "byCentury")}
               </h2>
             </div>
-            <p className="section-lede">{t(locale, "centuriesLead")}</p>
           </header>
           <ol className="century-ledger">
             {centuries.map((century) => (
               <li key={century.centuryAh}>
-                <Link
-                  className="century-row"
-                  href={`/${lang}/poets/by-century/${century.centuryAh}`}
-                >
-                  <span className="century-name">
-                    {formatCenturyLabel(century.centuryAh, locale)}
-                  </span>
-                  <span className="century-leader" aria-hidden="true" />
+                <Link className="century-row" href={`/${lang}/poets/by-century/${century.centuryAh}`}>
+                  <span className="century-name">{formatCenturyLabel(century.centuryAh, locale)}</span>
                   <span className="century-count">
                     {formatNumber(century.count, locale)} {t(locale, "poetsCount")}
                   </span>
@@ -249,8 +197,6 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
           </ol>
         </section>
       ) : null}
-
-      <RuleOrnament className="home-end-rule" />
     </div>
   );
 }

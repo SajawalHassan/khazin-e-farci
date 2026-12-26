@@ -11,7 +11,6 @@ import {
 import { GeneratePoemArtifacts } from "@/components/generate-translation";
 import { ReaderFrame } from "@/components/reader-frame";
 import { PoemBody } from "@/components/poem-body";
-import { Rosette } from "@/components/motifs";
 import { formatNumber, formatPoemFormat } from "@/lib/display";
 import { localeDir, t, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
@@ -83,15 +82,6 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
   const poemFormat = formatPoemFormat(poem.format, lang);
   const coupletCount = poem.coupletsCount;
 
-  const catalogueRows = [
-    poemFormat ? { label: t(lang, "form"), value: poemFormat, fa: false } : null,
-    coupletCount != null
-      ? { label: t(lang, "couplets"), value: formatNumber(coupletCount, lang), fa: false }
-      : null,
-    poem.metre ? { label: t(lang, "metre"), value: poem.metre, fa: true } : null,
-    poem.rhymeLetters ? { label: t(lang, "rhyme"), value: poem.rhymeLetters, fa: true } : null,
-  ].flatMap((row) => (row ? [row] : []));
-
   const summaryBlock = translationBody ? (
     <div className="summary-block translatable" dir="ltr" lang="en">
       <p className="summary-text">{translationBody.summary}</p>
@@ -128,35 +118,10 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
 
   const aside = (
     <>
-      <div className="apparatus-folio" aria-hidden="true">
-        <Rosette className="apparatus-rosette" />
-        <span className="apparatus-folio-label">{t(lang, "originalPersian")}</span>
-      </div>
-
       {summaryBlock ? (
         <section className="apparatus-block">
           <h2 className="apparatus-title">{t(lang, "aboutPoem")}</h2>
           {summaryBlock}
-        </section>
-      ) : null}
-
-      {catalogueRows.length > 0 ? (
-        <section className="apparatus-block">
-          <h2 className="apparatus-title">{t(lang, "catalogue")}</h2>
-          <dl className="catalogue-list">
-            {catalogueRows.map((row) => (
-              <div className="catalogue-row" key={row.label}>
-                <dt>{row.label}</dt>
-                <dd
-                  className={row.fa ? "fa-prose catalogue-fa" : undefined}
-                  dir={row.fa ? "rtl" : undefined}
-                  lang={row.fa ? "fa" : undefined}
-                >
-                  {row.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
         </section>
       ) : null}
 
@@ -203,24 +168,13 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
             </Link>
           </span>
         ))}
-        <span className="crumb-part">
-          <span className="crumb-sep" aria-hidden="true">/</span>
-          <span className="crumb-current fa-title" dir="rtl" lang="fa" aria-current="page">
-            {poem.titleFa}
-          </span>
-        </span>
       </nav>
 
       <header className="poem-masthead">
-        <div className="poem-masthead-head">
-          <p className="kicker">{t(lang, "poem")}</p>
-          <Rosette className="poem-masthead-mark" />
-        </div>
         <h1 className="poem-title" dir="rtl" lang="fa">
           {poem.titleFa}
         </h1>
         <p className="poem-byline">
-          <span className="poem-byline-label">{t(lang, "poet")}</span>
           <Link href={`/${lang}/poets/${poet.slug}`}>{poetDisplayName(poet, lang)}</Link>
         </p>
         <div className="poem-meta">
@@ -266,22 +220,6 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
       >
         <PoemBody blocks={canonical.blocks} translationBody={translationBody} sections={sections} locale={lang} />
 
-        {lang === "en" && !translation ? (
-          <section className="after-poem-note" aria-labelledby="translation-note-title">
-            <h2 id="translation-note-title" className="note-title">{t(lang, "translation")}</h2>
-            <p className="prose-note">{t(lang, "noTranslation")}</p>
-            {translationNote ? <p className="micro-note">{translationNote}</p> : null}
-          </section>
-        ) : null}
-
-        {lang !== "en" ? (
-          <section className="after-poem-note" aria-labelledby="translation-note-title">
-            <h2 id="translation-note-title" className="note-title">{t(lang, "translation")}</h2>
-            <p className="prose-note">{t(lang, "noTranslation")}</p>
-            <p className="micro-note">{t(lang, "translationArchitectureNote")}</p>
-          </section>
-        ) : null}
-
         {vocabulary ? (
           <section className="vocab-region index-section" aria-labelledby="vocab-heading">
             <header className="section-head small">
@@ -318,17 +256,7 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
               ))}
             </dl>
           </section>
-        ) : (
-          <section className="after-poem-note" aria-labelledby="vocab-note-title">
-            <h2 id="vocab-note-title" className="note-title">{t(lang, "vocabulary")}</h2>
-            <p className="prose-note">{t(lang, "noVocabulary")}</p>
-            {lang === "en" ? (
-              vocabularyNote ? <p className="micro-note">{vocabularyNote}</p> : null
-            ) : (
-              <p className="micro-note">{t(lang, "vocabularyArchitectureNote")}</p>
-            )}
-          </section>
-        )}
+        ) : null}
       </ReaderFrame>
 
       {credits.length > 0 ? (

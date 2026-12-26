@@ -9,7 +9,7 @@ export function Emblem(props: MotifProps) {
       viewBox="0 0 40 40"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.15"
+      strokeWidth="1.25"
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
@@ -31,7 +31,7 @@ export function Rosette(props: MotifProps) {
       viewBox="0 0 48 48"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.1"
+      strokeWidth="1.25"
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
@@ -49,29 +49,6 @@ export function Rosette(props: MotifProps) {
   );
 }
 
-/** Fine rule terminating in a central lozenge. Symmetric under RTL mirroring. */
-export function RuleOrnament(props: MotifProps) {
-  return (
-    <svg
-      viewBox="0 0 320 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1"
-      aria-hidden="true"
-      focusable="false"
-      preserveAspectRatio="xMidYMid meet"
-      {...props}
-    >
-      <line x1="2" y1="10" x2="130" y2="10" />
-      <line x1="190" y1="10" x2="318" y2="10" />
-      <path d="M160 2.5 167.5 10 160 17.5 152.5 10Z" />
-      <path d="M160 6.4 163.6 10 160 13.6 156.4 10Z" fill="currentColor" stroke="none" />
-      <circle cx="140" cy="10" r="1.5" fill="currentColor" stroke="none" />
-      <circle cx="180" cy="10" r="1.5" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
 /** Corner ornament for framed manuscript plates; rotate into each corner with CSS. */
 export function CornerMotif(props: MotifProps) {
   return (
@@ -79,7 +56,7 @@ export function CornerMotif(props: MotifProps) {
       viewBox="0 0 36 36"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.1"
+      strokeWidth="1.25"
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"

@@ -2,10 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getPoets } from "@/lib/db/queries";
-import { pickFeaturedPoets } from "@/lib/editorial";
 import { directoryAnchor, groupPoetsByInitial } from "@/lib/directory";
 import { formatNumber, formatPoetLife } from "@/lib/display";
-import { isLocale, t, tp, type Locale } from "@/lib/i18n";
+import { isLocale, t, type Locale } from "@/lib/i18n";
 import { poetDisplayName } from "@/lib/poet-display";
 import { poetFullName } from "@/lib/text";
 import { RouteLoading } from "@/components/route-loading";
@@ -27,51 +26,15 @@ async function PoetsPageContent({ params }: { params: PageProps<"/[lang]/poets">
   const { lang } = await params;
   const locale = lang as Locale;
   const poets = await getPoets();
-  const featured = pickFeaturedPoets(poets);
   const groups = groupPoetsByInitial(poets);
 
   return (
     <div className="poets-page">
-      <header className="page-head">
-        <p className="kicker">{t(locale, "directoryKicker")}</p>
-        <h1 className="page-title">{t(locale, "poets")}</h1>
-        <p className="page-lede">
-          {tp(locale, "poetsDirectoryLead", {
-            count: formatNumber(poets.length, locale),
-          })}
-        </p>
-        <figure className="page-head-plate" aria-hidden="true">
-          <Image
-            src="/manuscripts/calligraphy-couplets.jpg"
-            alt=""
-            width={581}
-            height={893}
-            className="plate-image"
-          />
-        </figure>
+      <header className="page-head page-head--plate">
+        <div className="page-head-copy">
+          <h1 className="page-title">{t(locale, "poets")}</h1>
+        </div>
       </header>
-
-      {featured.length > 0 ? (
-        <section className="featured-roster-section" aria-labelledby="roster-title">
-          <header className="section-head compact">
-            <h2 id="roster-title" className="section-title">
-              {t(locale, "featuredPoets")}
-            </h2>
-          </header>
-          <ul className="featured-roster">
-            {featured.map((poet) => (
-              <li key={poet.id}>
-                <Link href={`/${lang}/poets/${poet.slug}`} className="roster-link">
-                  <span className="roster-name">{poetDisplayName(poet, locale)}</span>
-                  <span className="roster-life">
-                    {formatPoetLife(poet, locale) ?? t(locale, "centuryUnknown")}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
 
       {groups.length > 0 ? (
         <>
@@ -92,12 +55,7 @@ async function PoetsPageContent({ params }: { params: PageProps<"/[lang]/poets">
             {groups.map((group) => {
               const anchor = directoryAnchor(group.letter);
               return (
-                <section
-                  key={group.letter}
-                  id={anchor}
-                  className="letter-group"
-                  aria-labelledby={`${anchor}-title`}
-                >
+                <section key={group.letter} id={anchor} className="letter-group" aria-labelledby={`${anchor}-title`}>
                   <header className="letter-head">
                     <h2 id={`${anchor}-title`} className="letter-glyph">
                       {group.letter}
@@ -113,9 +71,7 @@ async function PoetsPageContent({ params }: { params: PageProps<"/[lang]/poets">
                       return (
                         <li key={poet.id} className="directory-item">
                           <Link href={`/${lang}/poets/${poet.slug}`} className="directory-link">
-                            <span className="directory-name">
-                              {poetDisplayName(poet, locale)}
-                            </span>
+                            <span className="directory-name">{poetDisplayName(poet, locale)}</span>
                             {locale === "en" ? (
                               <span className="directory-sub fa-title" dir="rtl" lang="fa">
                                 {poet.nicknameFa || poet.nameFa}
@@ -123,16 +79,24 @@ async function PoetsPageContent({ params }: { params: PageProps<"/[lang]/poets">
                             ) : full ? (
                               <span className="directory-sub">{full}</span>
                             ) : null}
-                    {life ? <span className="directory-life">{life}</span> : null}
-                    {(() => {
-                      const places: string[] = [];
-                      if (poet.birthPlace) places.push(`${t(locale, "birth")}: ${poet.birthPlace}`);
-                      if (poet.deathPlace) places.push(`${t(locale, "death")}: ${poet.deathPlace}`);
-                      return places.length > 0 ? (
-                        <span className="directory-places">{places.join(" · ")}</span>
-                      ) : null;
-                    })()}
-                  </Link>
+                            {life ? <span className="directory-life">{life}</span> : null}
+                            {poet.birthPlace || poet.deathPlace ? (
+                              <span className="directory-places">
+                                {poet.birthPlace ? (
+                                  <span className="directory-place">
+                                    <span className="directory-place-label">{t(locale, "birth")}:</span>{" "}
+                                    <bdi>{poet.birthPlace}</bdi>
+                                  </span>
+                                ) : null}
+                                {poet.deathPlace ? (
+                                  <span className="directory-place">
+                                    <span className="directory-place-label">{t(locale, "death")}:</span>{" "}
+                                    <bdi>{poet.deathPlace}</bdi>
+                                  </span>
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </Link>
                         </li>
                       );
                     })}

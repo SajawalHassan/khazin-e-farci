@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getPoetCenturies, getPoetsByCentury } from "@/lib/db/queries";
 import { formatCenturyLabel, formatNumber, formatPoetLife, localizeDigits } from "@/lib/display";
-import { isLocale, t, tp, type Locale } from "@/lib/i18n";
+import { isLocale, t, type Locale } from "@/lib/i18n";
 import { poetDisplayName } from "@/lib/poet-display";
 import { poetFullName } from "@/lib/text";
 import { RouteLoading } from "@/components/route-loading";
@@ -57,22 +57,10 @@ async function ByCenturyContent({
     <div className="century-page">
       <nav className="breadcrumb" aria-label={t(locale, "browse")}>
         <Link href={`/${locale}/poets`}>{t(locale, "poets")}</Link>
-        <span className="crumb-sep" aria-hidden="true">
-          /
-        </span>
-        <span aria-current="page">{label}</span>
       </nav>
 
       <header className="page-head">
-        <p className="kicker">{t(locale, "byCentury")}</p>
         <h1 className="page-title">{label}</h1>
-        <p className="page-lede">
-          {poets.length > 0
-            ? tp(locale, "centuryPoetsLead", {
-                count: formatNumber(poets.length, locale),
-              })
-            : t(locale, "noResults")}
-        </p>
       </header>
 
       {poets.length > 0 ? (
@@ -121,7 +109,6 @@ async function ByCenturyContent({
                   <span className="century-name">
                     {formatCenturyLabel(c.centuryAh, locale)}
                   </span>
-                  <span className="century-leader" aria-hidden="true" />
                   <span className="century-count">
                     {formatNumber(c.count, locale)} {t(locale, "poetsCount")}
                   </span>
