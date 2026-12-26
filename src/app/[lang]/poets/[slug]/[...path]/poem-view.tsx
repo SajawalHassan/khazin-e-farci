@@ -11,6 +11,7 @@ import {
 import { GeneratePoemArtifacts } from "@/components/generate-translation";
 import { ReaderFrame } from "@/components/reader-frame";
 import { PoemBody } from "@/components/poem-body";
+import { VocabularyPopover } from "@/components/vocabulary-popover";
 import { formatNumber, formatPoemFormat } from "@/lib/display";
 import { localeDir, t, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
@@ -207,55 +208,30 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
 
       <ReaderFrame
         hasTranslation={Boolean(translation)}
-        hasVocabulary={Boolean(vocabulary)}
         labels={{
           readingTools: t(lang, "readingTools"),
           textSize: t(lang, "textSize"),
           decreaseText: t(lang, "decreaseText"),
           increaseText: t(lang, "increaseText"),
           translationToggle: t(lang, "translationToggle"),
-          vocabularyToggle: t(lang, "vocabularyToggle"),
         }}
         aside={aside}
       >
-        <PoemBody blocks={canonical.blocks} translationBody={translationBody} sections={sections} locale={lang} />
-
+        <PoemBody
+          blocks={canonical.blocks}
+          translationBody={translationBody}
+          sections={sections}
+          locale={lang}
+          vocabulary={vocabulary}
+        />
         {vocabulary ? (
-          <section className="vocab-region index-section" aria-labelledby="vocab-heading">
-            <header className="section-head small">
-              <div className="section-heading">
-                <h2 id="vocab-heading" className="section-title">{t(lang, "vocabulary")}</h2>
-              </div>
-              <p className="micro-note">
-                {t(lang, "machineVocabularyLabel")} · {formatNumber(vocabulary.length, lang)} {t(
-                  lang,
-                  "vocabularyCount",
-                )}
-              </p>
-            </header>
-            <dl className="vocab-list" dir="ltr" lang="en">
-              {vocabulary.map((word) => (
-                <div className="vocab-entry" key={word.wordKey}>
-                  <dt className="vocab-term">
-                    <span className="vocab-surface" dir="rtl" lang="fa">{word.surface}</span>
-                    <span className="vocab-en">{word.enEquivalent}</span>
-                  </dt>
-                  <dd className="vocab-detail">
-                    <span className="vocab-pos">
-                      {word.pos.map((p) => p.replace("_", " ")).join(" · ")}
-                    </span>
-                    <p className="vocab-definition">{word.definition}</p>
-                    {word.isPoemSpecific && word.contextualMeaning ? (
-                      <p className="vocab-context">
-                        <span className="vocab-label">{t(lang, "inThisPoem")}:</span>{" "}
-                        <span dir="ltr" lang="en">{word.contextualMeaning}</span>
-                      </p>
-                    ) : null}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+          <VocabularyPopover
+            vocabulary={vocabulary}
+            labels={{
+              inThisPoem: t(lang, "inThisPoem"),
+              machineNote: t(lang, "machineVocabularyLabel"),
+            }}
+          />
         ) : null}
       </ReaderFrame>
 

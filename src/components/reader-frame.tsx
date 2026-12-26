@@ -47,21 +47,18 @@ export type ReaderToolbarLabels = {
   decreaseText: string;
   increaseText: string;
   translationToggle: string;
-  vocabularyToggle: string;
 };
 
 type Props = {
   labels: ReaderToolbarLabels;
   hasTranslation: boolean;
-  hasVocabulary: boolean;
   children: ReactNode;
   aside: ReactNode;
 };
 
-export function ReaderFrame({ labels, hasTranslation, hasVocabulary, children, aside }: Props) {
+export function ReaderFrame({ labels, hasTranslation, children, aside }: Props) {
   const sizeIndex = useSyncExternalStore(subscribeToSize, getSizeSnapshot, getServerSizeSnapshot);
   const [showTranslation, setShowTranslation] = useState(true);
-  const [showVocabulary, setShowVocabulary] = useState(true);
 
   function changeSize(delta: number) {
     const next = clampSize(sizeIndex + delta);
@@ -81,7 +78,6 @@ export function ReaderFrame({ labels, hasTranslation, hasVocabulary, children, a
       className="reader"
       style={style}
       data-translation={showTranslation ? "true" : "false"}
-      data-vocabulary={showVocabulary ? "true" : "false"}
     >
       <div className="reader-bar" role="group" aria-label={labels.readingTools}>
         <div className="reader-size" role="group" aria-label={labels.textSize}>
@@ -105,30 +101,17 @@ export function ReaderFrame({ labels, hasTranslation, hasVocabulary, children, a
             <span aria-hidden="true">+</span>
           </button>
         </div>
-        {hasTranslation || hasVocabulary ? (
+        {hasTranslation ? (
           <div className="reader-toggles">
-            {hasTranslation ? (
-              <button
-                type="button"
-                className="reader-toggle"
-                aria-pressed={showTranslation}
-                onClick={() => setShowTranslation((v) => !v)}
-              >
-                <span className="toggle-motif" aria-hidden="true" />
-                {labels.translationToggle}
-              </button>
-            ) : null}
-            {hasVocabulary ? (
-              <button
-                type="button"
-                className="reader-toggle"
-                aria-pressed={showVocabulary}
-                onClick={() => setShowVocabulary((v) => !v)}
-              >
-                <span className="toggle-motif" aria-hidden="true" />
-                {labels.vocabularyToggle}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="reader-toggle"
+              aria-pressed={showTranslation}
+              onClick={() => setShowTranslation((v) => !v)}
+            >
+              <span className="toggle-motif" aria-hidden="true" />
+              {labels.translationToggle}
+            </button>
           </div>
         ) : null}
       </div>

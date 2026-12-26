@@ -198,10 +198,6 @@
   display: none;
 }
 
-.reader[data-vocabulary="false"] .vocab-region {
-  display: none;
-}
-
 .reader-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(14.5rem, 18.5rem);
@@ -263,6 +259,29 @@
   min-width: 0;
   overflow-wrap: break-word;
   text-wrap: pretty;
+}
+
+.vocab-word {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.vocab-word:hover,
+.vocab-word:focus-visible {
+  color: var(--accent-bright);
+}
+
+.vocab-word[aria-expanded="true"] {
+  color: var(--accent);
 }
 
 .misra-1 {
@@ -390,80 +409,69 @@
 
 /* ---------- After-poem notes ---------- */
 
-/* ---------- Vocabulary list ---------- */
+/* ---------- Vocabulary popup ---------- */
 
-.vocab-region {
-  max-width: 50rem;
+.vocab-popover {
+  position: fixed;
+  z-index: 80;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1.5rem));
+  padding: 0.7rem 0.85rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink-soft);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.42);
+  font-family: var(--font-en), "Roboto", sans-serif;
+  font-size: 0.86rem;
+  line-height: 1.7;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-.reader .vocab-region {
-  margin-top: 2.25rem;
-}
-
-.vocab-list {
-  margin: 0;
-}
-
-.vocab-entry {
-  display: grid;
-  grid-template-columns: minmax(9.5rem, 13.5rem) minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.25rem 1.25rem;
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--rule-soft);
-}
-
-.vocab-term {
+.vocab-popover-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.15rem 0.5rem;
-  margin: 0;
+  margin-bottom: 0.15rem;
 }
 
-.vocab-surface {
+.vocab-popover-surface {
   font-family: var(--font-vazirmatn), "Vazirmatn", sans-serif;
-  font-size: 1.24rem;
+  font-size: 1.34rem;
   font-weight: var(--display-weight, 500);
   line-height: 1.8;
   color: var(--ink);
 }
 
-.vocab-en {
+.vocab-popover-en {
   font-family: var(--font-en), "Roboto", sans-serif;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   line-height: 1.6;
   color: var(--pop);
 }
 
-.vocab-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  margin: 0;
-  min-width: 0;
-}
-
-.vocab-pos {
-  font-family: var(--font-en), "Roboto", sans-serif;
-  font-size: 0.65rem;
+.vocab-popover-pos {
+  display: block;
+  font-size: 0.64rem;
   font-weight: 500;
   line-height: 1.7;
   color: var(--support);
 }
 
-.vocab-definition {
-  font-family: var(--font-en), "Roboto", sans-serif;
+.vocab-popover-definition {
+  margin-top: 0.25rem;
   font-size: 0.88rem;
   line-height: 1.72;
   color: var(--ink-soft);
 }
 
-.vocab-context {
-  padding: 0.45rem 0.7rem;
+.vocab-popover-context {
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.6rem;
   border-radius: var(--radius-control);
-  background: var(--surface);
-  font-family: var(--font-en), "Roboto", sans-serif;
+  background: var(--paper-deep);
   font-size: 0.84rem;
   line-height: 1.7;
   color: var(--ink-soft);
@@ -472,6 +480,13 @@
 .vocab-label {
   font-weight: 500;
   color: var(--support);
+}
+
+.vocab-popover-note {
+  margin-top: 0.5rem;
+  font-size: 0.66rem;
+  line-height: 1.55;
+  color: var(--muted);
 }
 
 /* ---------- Credits ---------- */
@@ -672,12 +687,6 @@
   .reader-aside {
     grid-template-columns: 1fr;
     gap: 1.25rem;
-  }
-
-  .vocab-entry {
-    grid-template-columns: 1fr;
-    gap: 0.15rem;
-    padding-block: 0.75rem;
   }
 
   .credit-row {

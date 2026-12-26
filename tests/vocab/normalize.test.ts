@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizePersianWord, tokenizePersianLine } from "@/lib/vocab/normalize";
+import { normalizePersianWord, segmentPersianLine, tokenizePersianLine } from "@/lib/vocab/normalize";
 
 describe("Persian word normalization", () => {
   it("unifies Arabic/Quranic orthographic variants", () => {
@@ -48,5 +48,34 @@ describe("Persian word normalization", () => {
       { wordKey: "یکی", surface: "یکی" },
       { wordKey: "می‌گفت", surface: "می‌گفت" },
     ]);
+  });
+
+  it("segments a line into text and words without changing the original", () => {
+    const line = "«من سر نخورم» که سر گران‌ست، Construction ۱۲";
+    const segments = segmentPersianLine(line);
+    expect(segments.map((segment) => segment.text).join("")).toBe(line);
+    expect(segments).toEqual([
+      { type: "text", text: "«" },
+      { type: "word", text: "من", wordKey: "من", surface: "من" },
+      { type: "text", text: " " },
+      { type: "word", text: "سر", wordKey: "سر", surface: "سر" },
+      { type: "text", text: " " },
+      { type: "word", text: "نخورم", wordKey: "نخورم", surface: "نخورم" },
+      { type: "text", text: "» " },
+      { type: "word", text: "که", wordKey: "که", surface: "که" },
+      { type: "text", text: " " },
+      { type: "word", text: "سر", wordKey: "سر", surface: "سر" },
+      { type: "text", text: " " },
+      { type: "word", text: "گران‌ست", wordKey: "گران‌ست", surface: "گران‌ست" },
+      { type: "text", text: "، Construction ۱۲" },
+    ]);
+    expect(segmentPersianLine("اِی رَستخیزِ ناگهان").map((segment) => segment.text).join(""))
+      .toBe("اِی رَستخیزِ ناگهان");
+    expect(segmentPersianLine("اِی رَستخیزِ ناگهان")).toContainEqual({
+      type: "word",
+      text: "رَستخیزِ",
+      wordKey: "رستخیز",
+      surface: "رَستخیز",
+    });
   });
 });

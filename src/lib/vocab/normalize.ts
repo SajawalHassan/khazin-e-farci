@@ -48,13 +48,49 @@ export function normalizePersianWord(token: string, opts: { minTokenLength?: num
 
 export type ExtractedToken = { wordKey: string; surface: string };
 
+export type PersianLineSegment =
+  | { type: "text"; text: string }
+  | { type: "word"; text: string; wordKey: string; surface: string };
+
+/**
+ * Split a verse line into ordered text and word segments.
+ * Concatenating every segment's `text` reproduces the original line exactly,
+ * while each word segment carries the same normalized key as extraction.
+ */
+export function segmentPersianLine(
+  line: string,
+  opts: { minTokenLength?: number } = {},
+): PersianLineSegment[] {
+  const segments: PersianLineSegment[] = [];
+  const pushText = (text: string) => {
+    if (!text) return;
+    const last = segments[segments.length - 1];
+    if (last?.type === "text") last.text += text;
+    else segments.push({ type: "text", text });
+  };
+  let cursor = 0;
+  for (const match of line.matchAll(TOKEN_RUN)) {
+    const text = match[0];
+    const index = match.index ?? 0;
+    if (index > cursor) pushText(line.slice(cursor, index));
+    const surface = text.replace(EDGE_PUNCTUATION, "").replace(EDGE_JOINERS, "");
+    const wordKey = normalizePersianWord(surface, opts);
+    if (wordKey) {
+      segments.push({ type: "word", text, wordKey, surface });
+    } else {
+      pushText(text);
+    }
+    cursor = index + text.length;
+  }
+  if (cursor < line.length) pushText(line.slice(cursor));
+  return segments;
+}
+
 /** Split a verse line into candidate Persian tokens, preserving exact surface forms. */
 export function tokenizePersianLine(line: string, opts: { minTokenLength?: number } = {}): ExtractedToken[] {
   const out: ExtractedToken[] = [];
-  for (const match of line.match(TOKEN_RUN) ?? []) {
-    const surface = match.replace(EDGE_PUNCTUATION, "").replace(EDGE_JOINERS, "");
-    const wordKey = normalizePersianWord(surface, opts);
-    if (wordKey) out.push({ wordKey, surface });
+  for (const segment of segmentPersianLine(line, opts)) {
+    if (segment.type === "word") out.push({ wordKey: segment.wordKey, surface: segment.surface });
   }
   return out;
 }
