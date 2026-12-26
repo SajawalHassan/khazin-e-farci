@@ -1,0 +1,874 @@
+/* Poem reader: masthead, reading surface, apparatus marginalia, vocabulary, pager */
+
+/* ---------- Poem masthead ---------- */
+
+.poem-masthead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 1.65rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.poem-masthead-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.poem-masthead-mark {
+  width: 1.55rem;
+  height: 1.55rem;
+  color: var(--brass);
+  flex: none;
+}
+
+.poem-title {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: clamp(2.05rem, 4.4vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.poem-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.55rem;
+  font-family: var(--font-body);
+  font-size: 0.94rem;
+  line-height: 1.85;
+  color: var(--ink-soft);
+}
+
+.poem-byline-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.locale-fa .poem-byline-label,
+.locale-ur .poem-byline-label {
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.poem-byline a {
+  color: var(--pomegranate);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s ease;
+}
+
+.poem-byline a:hover {
+  border-bottom-color: var(--pomegranate);
+}
+
+.poem-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.7rem;
+  margin-top: 0.2rem;
+  font-family: var(--font-body);
+  font-size: 0.83rem;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+
+.poem-meta-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.meta-label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.locale-fa .meta-label,
+.locale-ur .meta-label {
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.poem-meta-item .fa-prose {
+  font-size: 0.88rem;
+  line-height: 1.85;
+}
+
+/* ---------- Reader frame & toolbar ---------- */
+
+.reader {
+  position: relative;
+}
+
+.reader-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 1.5rem;
+  margin-bottom: 1.85rem;
+  padding-block: 0.6rem;
+  background: var(--paper);
+  border-block: 1px solid var(--rule-soft);
+}
+
+.reader-bar-label {
+  margin-inline-end: 0.25rem;
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.locale-fa .reader-bar-label,
+.locale-ur .reader-bar-label {
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.reader-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.reader-step {
+  display: inline-grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.reader-step:hover:not(:disabled) {
+  border-color: var(--rule-strong);
+  color: var(--pomegranate);
+}
+
+.reader-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.reader-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1.35rem;
+}
+
+.reader-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  line-height: 1.8;
+  transition: color 0.15s ease;
+}
+
+.locale-fa .reader-toggle {
+  font-size: 0.86rem;
+}
+
+.locale-ur .reader-toggle {
+  font-size: 0.9rem;
+}
+
+.reader-toggle:hover {
+  color: var(--ink-soft);
+}
+
+.toggle-motif {
+  display: inline-block;
+  width: 0.56rem;
+  height: 0.56rem;
+  flex: none;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.reader-toggle[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.reader-toggle[aria-pressed="true"] .toggle-motif {
+  background: var(--pomegranate);
+  border-color: var(--pomegranate);
+}
+
+.reader[data-translation="false"] .translatable {
+  display: none;
+}
+
+.reader[data-vocabulary="false"] .vocab-region {
+  display: none;
+}
+
+.reader-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14.5rem, 18.5rem);
+  gap: clamp(1.75rem, 4vw, 3.5rem);
+  align-items: start;
+}
+
+.reader-main {
+  min-width: 0;
+}
+
+/* ---------- Reading surface ---------- */
+
+.prose-poem {
+  max-width: 46rem;
+  padding-inline-start: 2.35rem;
+  color: var(--ink);
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: var(--reader-size);
+  line-height: 2.15;
+  transition: font-size 0.12s ease;
+}
+
+.poem-unit {
+  position: relative;
+  padding-block: 0.25rem;
+}
+
+.poem-unit + .poem-unit {
+  margin-top: 0.35rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.poem-couplet {
+  padding-block: 0.3rem;
+}
+
+.poem-couplet::before {
+  content: attr(data-number);
+  position: absolute;
+  inset-inline-start: -2.2rem;
+  top: 0.65rem;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.couplet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(1rem, 3vw, 2.1rem);
+  row-gap: 0.1rem;
+  align-items: baseline;
+}
+
+.misra {
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.misra-1 {
+  text-align: start;
+}
+
+.misra-2 {
+  text-align: end;
+}
+
+.poem-lines-unit .poem-lines {
+  padding-inline-start: 0;
+}
+
+.poem-lines p {
+  margin: 0;
+}
+
+.poem-lines p + p {
+  margin-top: 0.2rem;
+}
+
+.poem-annotation {
+  position: relative;
+  margin: 0.55rem 0;
+  padding-inline-start: 0.9rem;
+  border-inline-start: 1px solid var(--rule-strong);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  line-height: 1.95;
+  color: var(--muted);
+}
+
+.locale-fa .poem-annotation {
+  font-size: 0.88rem;
+}
+
+.locale-ur .poem-annotation {
+  font-size: 0.94rem;
+  line-height: 2.05;
+}
+
+.translation-lines {
+  margin-top: 0.55rem;
+  padding-inline-start: 0.9rem;
+  border-inline-start: 2px solid var(--rule-soft);
+  direction: ltr;
+  text-align: left;
+  font-family: var(--font-en-body), "Spectral", serif;
+  font-size: 0.9rem;
+  font-style: italic;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+
+.translation-lines p {
+  margin: 0;
+}
+
+.translation-lines p + p {
+  margin-top: 0.1rem;
+}
+
+.poem-fallback {
+  margin: 0;
+  max-width: 44rem;
+  white-space: pre-wrap;
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: var(--reader-size);
+  line-height: 2.1;
+  color: var(--ink);
+}
+
+/* ---------- Apparatus (aside) ---------- */
+
+.reader-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1.65rem;
+  min-width: 0;
+  padding-inline-start: clamp(1rem, 2.4vw, 1.85rem);
+  border-inline-start: 1px solid var(--rule);
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  line-height: 1.85;
+}
+
+.apparatus-folio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.apparatus-rosette {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  color: var(--brass);
+}
+
+.apparatus-folio-label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  line-height: 1.7;
+  color: var(--pomegranate);
+}
+
+.locale-fa .apparatus-folio-label,
+.locale-ur .apparatus-folio-label {
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.apparatus-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.apparatus-title {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  line-height: 1.7;
+  color: var(--pomegranate);
+}
+
+.locale-fa .apparatus-title,
+.locale-ur .apparatus-title {
+  font-size: 0.84rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.apparatus-generation {
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.summary-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-inline-start: 0.85rem;
+  border-inline-start: 2px solid var(--rule-soft);
+}
+
+.summary-text {
+  font-family: var(--font-en-body), "Spectral", serif;
+  font-size: 0.88rem;
+  line-height: 1.78;
+  color: var(--ink-soft);
+}
+
+.summary-fa {
+  font-size: 0.86rem;
+  line-height: 2.05;
+  color: var(--ink-soft);
+}
+
+.catalogue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.catalogue-row {
+  display: grid;
+  grid-template-columns: 4.1rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px dotted var(--rule-soft);
+}
+
+.catalogue-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.catalogue-row dt {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.locale-fa .catalogue-row dt,
+.locale-ur .catalogue-row dt {
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.catalogue-row dd {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.85;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.catalogue-row dd.catalogue-fa {
+  font-size: 0.88rem;
+  line-height: 1.95;
+  color: var(--ink);
+}
+
+/* ---------- After-poem notes ---------- */
+
+.after-poem-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 46rem;
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.note-title {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.locale-ur .note-title {
+  line-height: 1.9;
+}
+
+.prose-note {
+  font-size: 0.92rem;
+  line-height: 1.9;
+  color: var(--ink-soft);
+}
+
+/* ---------- Vocabulary list ---------- */
+
+.vocab-region {
+  max-width: 50rem;
+}
+
+.reader .vocab-region {
+  margin-top: 2.25rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--rule);
+}
+
+.vocab-list {
+  margin: 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.vocab-entry {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 13.5rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.3rem 1.35rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.vocab-term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+  margin: 0;
+}
+
+.vocab-surface {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1.24rem;
+  font-weight: 700;
+  line-height: 1.8;
+  color: var(--ink);
+}
+
+.vocab-en {
+  font-family: var(--font-en-body), "Spectral", serif;
+  font-size: 0.86rem;
+  font-style: italic;
+  line-height: 1.6;
+  color: var(--pomegranate);
+}
+
+.vocab-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.vocab-pos {
+  font-family: var(--font-en-body), "Spectral", serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  line-height: 1.7;
+  color: var(--garden);
+}
+
+.vocab-definition {
+  font-family: var(--font-en-body), "Spectral", serif;
+  font-size: 0.88rem;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+
+.vocab-context {
+  padding-inline-start: 0.7rem;
+  border-inline-start: 2px solid var(--garden);
+  font-family: var(--font-en-body), "Spectral", serif;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.vocab-label {
+  font-weight: 600;
+  color: var(--garden);
+}
+
+/* ---------- Credits ---------- */
+
+.poem-credits {
+  max-width: 50rem;
+  margin-top: 2.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.credit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.55rem 0 0;
+}
+
+.credit-row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  line-height: 1.8;
+}
+
+.credit-row dt {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.locale-fa .credit-row dt,
+.locale-ur .credit-row dt {
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.credit-row dd {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0;
+  min-width: 0;
+  color: var(--ink-soft);
+}
+
+.credit-row a {
+  color: var(--pomegranate);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  overflow-wrap: anywhere;
+}
+
+.credit-label {
+  color: var(--ink);
+}
+
+.credit-license,
+.credit-required {
+  color: var(--muted);
+}
+
+.credit-required {
+  font-style: italic;
+}
+
+/* ---------- Pager ---------- */
+
+.poem-pager {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 1.25rem;
+  max-width: 50rem;
+  margin-top: 2.5rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--rule);
+}
+
+.pager-spacer {
+  flex: 1 1 0;
+}
+
+.pager-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: 21rem;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.pager-next {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.pager-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.pager-label {
+  font-family: var(--font-body);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.locale-fa .pager-label,
+.locale-ur .pager-label {
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pager-title {
+  font-size: 1.02rem;
+  line-height: 1.75;
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+
+.pager-link:hover .pager-title {
+  color: var(--pomegranate);
+}
+
+.pager-arrow {
+  flex: none;
+  font-family: var(--font-body);
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--brass);
+  transition: color 0.15s ease;
+}
+
+.pager-link:hover .pager-arrow {
+  color: var(--pomegranate);
+}
+
+/* ---------- Responsive reader ---------- */
+
+@media (max-width: 980px) {
+  .reader-grid {
+    grid-template-columns: 1fr;
+    gap: 2.25rem;
+  }
+
+  .reader-aside {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1.5rem;
+    align-items: start;
+    padding-inline-start: 0;
+    padding-top: 1.5rem;
+    border-inline-start: 0;
+    border-top: 1px solid var(--rule);
+    order: -1;
+  }
+
+  .apparatus-folio {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .reader-bar {
+    gap: 0.45rem 1rem;
+    padding-block: 0.5rem;
+  }
+
+  .reader-toggles {
+    gap: 0.25rem 1rem;
+  }
+
+  .prose-poem {
+    padding-inline-start: 1.65rem;
+  }
+
+  .poem-couplet::before {
+    inset-inline-start: -1.6rem;
+    top: 0.55rem;
+    font-size: 0.64rem;
+  }
+
+  .couplet {
+    grid-template-columns: 1fr;
+    row-gap: 0.05rem;
+  }
+
+  .misra-2 {
+    padding-inline-start: 1.15rem;
+    text-align: start;
+  }
+
+  .translation-lines {
+    margin-top: 0.45rem;
+  }
+
+  .reader-aside {
+    grid-template-columns: 1fr;
+    gap: 1.35rem;
+  }
+
+  .vocab-entry {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+    padding-block: 0.7rem;
+  }
+
+  .credit-row {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+
+  .poem-pager {
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .pager-link {
+    max-width: 100%;
+  }
+
+  .pager-spacer {
+    display: none;
+  }
+}

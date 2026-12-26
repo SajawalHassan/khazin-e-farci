@@ -72,14 +72,14 @@ export function GenerateTranslationButton({ id, kind = "poem", labels }: Props) 
   }
 
   return (
-    <div className="space-y-2">
-      <button type="button" className="btn" onClick={handleClick} disabled={state === "generating"}>
+    <div className="generation-control">
+      <button type="button" className="action-button" onClick={handleClick} disabled={state === "generating"}>
         {state === "generating" ? labels.generating : labels.generate}
       </button>
       {error ? (
-        <p className="text-sm text-muted" role="alert">
+        <p className="generation-error" role="alert">
           {error}{" "}
-          <button type="button" className="underline hover:text-accent" onClick={handleClick}>
+          <button type="button" className="inline-button" onClick={handleClick}>
             {labels.retry}
           </button>
         </p>
@@ -224,20 +224,20 @@ export function GeneratePoemArtifacts({
   const busy = states.translation.phase === "generating" || states.vocabulary.phase === "generating";
 
   return (
-    <div className="space-y-3">
-      <button type="button" className="btn" onClick={handleGenerate} disabled={busy}>
+    <div className="artifact-controls">
+      <button type="button" className="action-button" onClick={handleGenerate} disabled={busy}>
         {busy ? labels.generating : labels.generate}
       </button>
       {(["translation", "vocabulary"] as const).map((kind) => {
         const state = states[kind];
         if (state.phase !== "error" || !state.error) return null;
         return (
-          <p key={kind} className="text-sm text-muted" role="alert">
+          <p key={kind} className="generation-error" role="alert">
             {state.error}
             {state.retryable ? (
               <>
                 {" "}
-                <button type="button" className="underline hover:text-accent" onClick={() => void runArtifact(kind)}>
+                <button type="button" className="inline-button" onClick={() => void runArtifact(kind)}>
                   {kind === "vocabulary" ? labels.retryVocabulary : labels.retry}
                 </button>
               </>
@@ -246,11 +246,11 @@ export function GeneratePoemArtifacts({
         );
       })}
       {(translationEligible && translationReady) || (vocabularyEligible && vocabularyReady) ? (
-        <div className="flex flex-wrap gap-3 text-xs text-muted">
+        <div className="regenerate-row">
           {translationEligible && translationReady ? (
             <button
               type="button"
-              className="underline hover:text-accent disabled:opacity-50"
+              className="regenerate-link"
               disabled={busy}
               onClick={() => void runArtifact("translation")}
             >
@@ -260,7 +260,7 @@ export function GeneratePoemArtifacts({
           {vocabularyEligible && vocabularyReady ? (
             <button
               type="button"
-              className="underline hover:text-accent disabled:opacity-50"
+              className="regenerate-link"
               disabled={busy}
               onClick={() => void runArtifact("vocabulary")}
             >

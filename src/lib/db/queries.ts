@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "./client";
 import { categories, poemSections, poems, poetCenturies, poets, sourceCredits, verses } from "./schema";
 import { centuryFromYear } from "@/lib/text";
@@ -73,7 +73,16 @@ export async function getChildCategories(parentId: number) {
 export async function getCategoryPoems(catId: number) {
   await connection();
   return db
-    .select({ id: poems.id, titleFa: poems.titleFa, fullUrl: poems.fullUrl, slug: poems.slug, orderIndex: poems.orderIndex })
+    .select({
+      id: poems.id,
+      titleFa: poems.titleFa,
+      fullUrl: poems.fullUrl,
+      slug: poems.slug,
+      orderIndex: poems.orderIndex,
+      format: poems.format,
+      coupletsCount: poems.coupletsCount,
+      metre: poems.metre,
+    })
     .from(poems)
     .where(eq(poems.catId, catId))
     .orderBy(asc(poems.orderIndex), asc(poems.id));
@@ -126,6 +135,136 @@ export async function getAdjacentPoems(catId: number, poemId: number) {
     prev: idx > 0 ? list[idx - 1] : null,
     next: idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null,
   };
+}
+
+export type CuratedPoem = {
+  id: number;
+  titleFa: string;
+  fullUrl: string;
+  format: string | null;
+  coupletsCount: number | null;
+  poetSlug: string;
+  poetNickname: string | null;
+  poetNameFa: string;
+  lines: string[];
+};
+
+/** Fetch a small hand-curated reading list by upstream fullUrl, keeping verses ordered. */
+export async function getCuratedPoems(urls: string[]): Promise<CuratedPoem[]> {
+  await connection();
+  if (urls.length === 0) return [];
+  const poemRows = await db
+    .select({
+      id: poems.id,
+      titleFa: poems.titleFa,
+      fullUrl: poems.fullUrl,
+      format: poems.format,
+      coupletsCount: poems.coupletsCount,
+      poetSlug: poets.slug,
+      poetNickname: poets.nicknameFa,
+      poetNameFa: poets.nameFa,
+    })
+    .from(poems)
+    .innerJoin(poets, eq(poets.id, poems.poetId))
+    .where(inArray(poems.fullUrl, urls));
+  if (poemRows.length === 0) return [];
+  const ids = poemRows.map((p) => p.id);
+  const verseRows = await db
+    .select({ poemId: verses.poemId, textFa: verses.textFa, vOrder: verses.vOrder })
+    .from(verses)
+    .where(
+      and(
+        inArray(verses.poemId, ids),
+        sql`coalesce(${verses.position}, '') <> 'comment'`,
+        sql`(${verses.coupletIndex} is null or ${verses.coupletIndex} >= 0)`,
+        sql`trim(${verses.textFa}) <> ''`,
+      ),
+    )
+    .orderBy(asc(verses.poemId), asc(verses.vOrder));
+  const linesByPoem = new Map<number, string[]>();
+  for (const row of verseRows) {
+    const lines = linesByPoem.get(row.poemId) ?? [];
+    if (lines.length < 2) {
+      lines.push(row.textFa.trim());
+      linesByPoem.set(row.poemId, lines);
+    }
+  }
+  const byUrl = new Map(poemRows.map((p) => [p.fullUrl, p]));
+  return urls.flatMap((url) => {
+    const poem = byUrl.get(url);
+    if (!poem) return [];
+    return [{ ...poem, lines: linesByPoem.get(poem.id) ?? [] }];
+  });
+}
+
+export type PoetSample = {
+  poemId: number;
+  titleFa: string;
+  fullUrl: string;
+  lines: string[];
+} | null;
+
+/** Pick one real couplet from the poet's work for the profile page. */
+export async function getPoetSampleCouplet(
+  poetId: number,
+  preferredFullUrl?: string | null,
+): Promise<PoetSample> {
+  await connection();
+  let poem: { id: number; titleFa: string; fullUrl: string } | null = null;
+  if (preferredFullUrl) {
+    const rows = await db
+      .select({ id: poems.id, titleFa: poems.titleFa, fullUrl: poems.fullUrl })
+      .from(poems)
+      .where(and(eq(poems.poetId, poetId), eq(poems.fullUrl, preferredFullUrl)))
+      .limit(1);
+    poem = rows[0] ?? null;
+  }
+  if (!poem) {
+    const rows = await db
+      .select({ id: poems.id, titleFa: poems.titleFa, fullUrl: poems.fullUrl })
+      .from(poems)
+      .where(
+        and(
+          eq(poems.poetId, poetId),
+          sql`exists (select 1 from verses v where v.poem_id = ${poems.id})`,
+        ),
+      )
+      .orderBy(
+        sql`case when ${poems.coupletsCount} between 2 and 30 then 0 else 1 end`,
+        asc(poems.id),
+      )
+      .limit(1);
+    poem = rows[0] ?? null;
+  }
+  if (!poem) return null;
+  const rows = await db
+    .select({ textFa: verses.textFa })
+    .from(verses)
+    .where(
+      and(
+        eq(verses.poemId, poem.id),
+        sql`coalesce(${verses.position}, '') <> 'comment'`,
+        sql`(${verses.coupletIndex} is null or ${verses.coupletIndex} >= 0)`,
+        sql`trim(${verses.textFa}) <> ''`,
+      ),
+    )
+    .orderBy(asc(verses.vOrder))
+    .limit(2);
+  const lines = rows.map((r) => r.textFa.trim());
+  if (lines.length === 0) return null;
+  return { poemId: poem.id, titleFa: poem.titleFa, fullUrl: poem.fullUrl, lines };
+}
+
+/** Real archive totals for the home page (no estimates). */
+export async function getArchiveStats(): Promise<{ poets: number; poems: number }> {
+  await connection();
+  const rows = await db.execute(sql`
+    select (select count(*)::int from poets) as poets,
+           (select count(*)::int from poems) as poems
+  `);
+  const row = (rows as unknown as Array<{ poets: number; poems: number }>)[0];
+  if (!row) throw new Error("Archive statistics query returned no row");
+  return { poets: Number(row.poets), poems: Number(row.poems) };
 }
 
 export async function getSourceCredits() {

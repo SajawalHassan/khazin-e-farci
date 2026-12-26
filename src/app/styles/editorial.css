@@ -1,0 +1,1588 @@
+/* Editorial pages: home, poets directory, search, centuries, poet profile, category */
+
+/* ---------- Home: frontispiece ---------- */
+
+.home-page {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+.frontispiece {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 4.75rem);
+  padding-top: clamp(0.5rem, 2vw, 1.5rem);
+}
+
+.frontispiece-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 0.5rem;
+  min-width: 0;
+}
+
+.kicker-rule {
+  display: inline-block;
+  width: 2.1rem;
+  height: 1px;
+  background: currentColor;
+  flex: none;
+}
+
+.hero-title {
+  margin-top: 1.05rem;
+  font-size: clamp(2.85rem, 5.6vw, 4.6rem);
+  font-weight: 600;
+  line-height: 1.06;
+  color: var(--ink);
+  max-width: 15ch;
+}
+
+.locale-fa .hero-title {
+  font-size: clamp(2.4rem, 4.8vw, 4rem);
+  line-height: 1.45;
+  max-width: 18ch;
+}
+
+.locale-ur .hero-title {
+  font-size: clamp(2rem, 4.1vw, 3.15rem);
+  line-height: 1.9;
+  max-width: 20ch;
+}
+
+.locale-en .hero-title {
+  letter-spacing: -0.008em;
+}
+
+.hero-intro {
+  margin-top: 1.35rem;
+  max-width: 35rem;
+  color: var(--ink-soft);
+  font-size: 1.03rem;
+  line-height: 1.95;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem 1.85rem;
+  margin-top: 1.75rem;
+}
+
+.archive-ledger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.25rem;
+  margin: 2.35rem 0 0;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.archive-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.15rem;
+}
+
+.archive-stat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 2.6vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  font-variant-numeric: lining-nums;
+}
+
+.locale-en .archive-stat dd {
+  letter-spacing: 0.01em;
+}
+
+.locale-ur .archive-stat dd {
+  line-height: 1.7;
+  font-family: var(--font-urdu-body), "Noto Naskh Arabic", serif;
+}
+
+.archive-stat dt {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.locale-fa .archive-stat dt,
+.locale-ur .archive-stat dt {
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.archive-stat + .archive-stat {
+  padding-inline-start: 2.25rem;
+  border-inline-start: 1px solid var(--rule-soft);
+}
+
+/* Manuscript plate */
+
+.frontispiece-plate {
+  justify-self: end;
+  width: 100%;
+  max-width: 23rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.plate-frame {
+  position: relative;
+  padding: 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+}
+
+.plate-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0.42rem;
+  border: 1px solid color-mix(in srgb, var(--brass-bright) 55%, transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.plate-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  filter: saturate(0.94) sepia(0.03);
+}
+
+:root[data-theme="dark"] .plate-image {
+  filter: brightness(0.86) saturate(0.9);
+}
+
+.plate-corner {
+  position: absolute;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--brass);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.plate-corner-tl {
+  top: -0.35rem;
+  left: -0.35rem;
+}
+
+.plate-corner-tr {
+  top: -0.35rem;
+  right: -0.35rem;
+  transform: rotate(90deg);
+}
+
+.plate-corner-br {
+  bottom: -0.35rem;
+  right: -0.35rem;
+  transform: rotate(180deg);
+}
+
+.plate-corner-bl {
+  bottom: -0.35rem;
+  left: -0.35rem;
+  transform: rotate(270deg);
+}
+
+.plate-caption {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 1.05rem;
+  max-width: 24rem;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.locale-en .plate-caption {
+  font-style: italic;
+  font-size: 0.78rem;
+}
+
+.plate-caption-mark {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  margin-top: 0.28rem;
+  color: var(--brass);
+}
+
+/* Poets index header manuscript plate: shown on desktop, hidden on mobile. */
+.page-head-plate {
+  margin: 1.5rem 0 0;
+  max-width: 22rem;
+  justify-self: end;
+}
+
+.page-head-plate .plate-image {
+  border: none;
+  filter: saturate(0.92) sepia(0.04);
+}
+
+/* ---------- Section heads ---------- */
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.9rem 2rem;
+  margin-bottom: 1.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.section-head.compact {
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.6rem;
+}
+
+.section-head.small {
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.55rem;
+  align-items: baseline;
+}
+
+.section-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.section-title {
+  font-size: clamp(1.7rem, 3.1vw, 2.25rem);
+  line-height: 1.25;
+}
+
+.locale-fa .section-title {
+  line-height: 1.5;
+}
+
+.locale-ur .section-title {
+  font-size: clamp(1.45rem, 2.5vw, 1.9rem);
+  line-height: 1.9;
+}
+
+.section-title.small {
+  font-size: 1.4rem;
+}
+
+.locale-ur .section-title.small {
+  font-size: 1.55rem;
+}
+
+.section-lede {
+  flex: 0 1 27rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.85;
+  text-align: end;
+}
+
+.section-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+  padding-bottom: 0.15rem;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--pomegranate);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s ease;
+}
+
+.section-more:hover {
+  border-bottom-color: var(--pomegranate);
+}
+
+.section-count {
+  flex: none;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Home: curated excerpts ---------- */
+
+.excerpt-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.excerpt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-inline: clamp(1rem, 2.2vw, 1.85rem);
+  border-inline-start: 1px solid var(--rule-soft);
+}
+
+.excerpt:first-child {
+  padding-inline-start: 0;
+  border-inline-start: none;
+}
+
+.excerpt:last-child {
+  padding-inline-end: 0;
+}
+
+.excerpt-folio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  color: var(--brass);
+}
+
+.excerpt-folio::after {
+  content: "";
+  width: 1.5rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.excerpt-poet {
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.8;
+  color: var(--pomegranate);
+}
+
+.locale-fa .excerpt-poet,
+.locale-ur .excerpt-poet {
+  font-size: 0.86rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.excerpt-poet a {
+  border-bottom: 1px solid transparent;
+}
+
+.excerpt-poet a:hover {
+  border-bottom-color: currentColor;
+}
+
+.excerpt-title {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--ink);
+  margin-top: 0.1rem;
+}
+
+.excerpt-verses {
+  display: flex;
+  flex-direction: column;
+  margin-block: 0.55rem;
+  padding-inline-start: 0.9rem;
+  border-inline-start: 2px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 1.16rem;
+  line-height: 2.1;
+}
+
+.excerpt-verses p {
+  margin: 0;
+}
+
+.excerpt-verses p:nth-child(even) {
+  padding-inline-start: 1.2rem;
+}
+
+.excerpt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.7;
+  color: var(--pomegranate);
+  border-bottom: 1px solid transparent;
+}
+
+.excerpt-link:hover {
+  color: var(--pomegranate-deep);
+  border-bottom-color: var(--pomegranate-deep);
+}
+
+/* ---------- Home: poets ledger ---------- */
+
+.poet-ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.poet-ledger-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  padding-block: 0.85rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.ledger-folio {
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.85rem;
+  min-width: 0;
+}
+
+.ledger-link {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2.1vw, 1.7rem);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+
+.locale-ur .ledger-link {
+  font-size: clamp(1.25rem, 1.9vw, 1.55rem);
+  font-weight: 700;
+  line-height: 1.9;
+}
+
+.ledger-link:hover {
+  color: var(--pomegranate);
+}
+
+.ledger-sub {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.ledger-sub.fa-title {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1rem;
+  line-height: 1.9;
+}
+
+.ledger-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.2rem 1.15rem;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.ledger-dates {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ledger-century {
+  color: var(--pomegranate);
+  border-bottom: 1px solid transparent;
+  white-space: nowrap;
+  transition: border-color 0.15s ease;
+}
+
+.ledger-century:hover {
+  border-bottom-color: var(--pomegranate);
+}
+
+/* ---------- Home: centuries ledger ---------- */
+
+.century-ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.century-row {
+  display: grid;
+  grid-template-columns: auto minmax(1rem, 1fr) auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 0.72rem;
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--ink);
+}
+
+.century-name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: color 0.15s ease;
+}
+
+.locale-ur .century-name {
+  font-size: 1.15rem;
+  line-height: 1.9;
+}
+
+.century-row:hover .century-name {
+  color: var(--pomegranate);
+}
+
+.century-leader {
+  border-bottom: 1px dotted var(--rule-strong);
+  transform: translateY(-0.28rem);
+  min-width: 1rem;
+}
+
+.century-count {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  line-height: 1.8;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.century-ledger.compact .century-row {
+  padding-block: 0.55rem;
+}
+
+.century-ledger.compact .century-name {
+  font-size: 1.05rem;
+}
+
+.home-end-rule {
+  display: block;
+  width: min(19rem, 55%);
+  height: 1.3rem;
+  margin-inline: auto;
+  color: var(--brass);
+}
+
+/* ---------- Poets directory ---------- */
+
+.poets-page {
+  padding-top: 0.25rem;
+}
+
+.featured-roster-section {
+  margin-bottom: 2.5rem;
+}
+
+.featured-roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(2rem, 5vw, 4rem);
+}
+
+.featured-roster li {
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.roster-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.65rem;
+  color: var(--ink);
+}
+
+.roster-name {
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: color 0.15s ease;
+}
+
+.locale-ur .roster-name {
+  font-size: 1.15rem;
+  line-height: 1.9;
+}
+
+.roster-link:hover .roster-name {
+  color: var(--pomegranate);
+}
+
+.roster-life {
+  flex: none;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  line-height: 1.8;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.letter-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.1rem;
+  padding-block: 0.65rem;
+  margin-bottom: 2.15rem;
+  border-block: 1px solid var(--rule);
+}
+
+.letter-link {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.05rem;
+  height: 2.05rem;
+  padding-inline: 0.25rem;
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.letter-link:hover {
+  color: var(--pomegranate);
+  border-bottom-color: var(--pomegranate);
+}
+
+.letter-groups {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.75rem, 4vw, 2.75rem);
+}
+
+.letter-group {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  gap: 0.75rem 1.5rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 1.5rem;
+}
+
+.letter-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.letter-glyph {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: clamp(2.4rem, 4.5vw, 3.3rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--pomegranate);
+}
+
+.letter-meta {
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.poet-directory {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(1.5rem, 4vw, 3rem);
+  align-content: start;
+}
+
+.directory-item {
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.directory-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 0.85rem;
+  row-gap: 0.05rem;
+  padding-block: 0.55rem;
+  color: var(--ink);
+}
+
+.directory-name {
+  grid-column: 1;
+  grid-row: 1;
+  font-family: var(--font-display);
+  font-size: 1.16rem;
+  font-weight: 600;
+  line-height: 1.55;
+  transition: color 0.15s ease;
+}
+
+.locale-ur .directory-name {
+  font-size: 1.08rem;
+  line-height: 1.9;
+}
+
+.locale-en .directory-name {
+  font-size: 1.22rem;
+}
+
+.directory-link:hover .directory-name {
+  color: var(--pomegranate);
+}
+
+.directory-sub {
+  grid-column: 1;
+  grid-row: 2;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.directory-sub.fa-title {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 0.98rem;
+  line-height: 1.8;
+}
+
+.directory-life {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  line-height: 1.8;
+  color: var(--muted);
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Search desk ---------- */
+
+.search-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.9fr) auto;
+  align-items: end;
+  gap: 1.15rem 1.75rem;
+  padding-block: 1.35rem 1.25rem;
+  border-block: 1px solid var(--rule);
+  margin-bottom: 0.75rem;
+}
+
+.search-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.field-label {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.locale-fa .field-label,
+.locale-ur .field-label {
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.search-input,
+.search-select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.1rem 0.45rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.8;
+  transition: border-color 0.15s ease;
+}
+
+.search-input {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1.18rem;
+}
+
+.search-input::placeholder {
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  color: var(--faint);
+  opacity: 1;
+}
+
+.search-select {
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.search-input:hover,
+.search-select:hover {
+  border-bottom-color: var(--pomegranate);
+}
+
+.search-input:focus,
+.search-select:focus {
+  border-bottom-color: var(--pomegranate);
+}
+
+.search-input:focus-visible,
+.search-select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.search-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.55rem 1.35rem;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  color: var(--paper);
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.8;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.search-submit:hover {
+  background: var(--pomegranate);
+  border-color: var(--pomegranate);
+  color: var(--on-accent);
+}
+
+.search-scope {
+  margin-bottom: 2rem;
+}
+
+.search-results {
+  margin-top: 1.5rem;
+}
+
+.results-head {
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.results-count {
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.locale-ur .results-count {
+  font-size: 1.2rem;
+  line-height: 1.9;
+}
+
+.search-results-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-result {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-block: 1.05rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.result-folio {
+  padding-top: 0.3rem;
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.result-title {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.result-title a {
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+
+.result-title a:hover {
+  color: var(--pomegranate);
+}
+
+.result-poet {
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  line-height: 1.8;
+}
+
+.result-poet a {
+  color: var(--pomegranate);
+  border-bottom: 1px solid transparent;
+}
+
+.result-poet a:hover {
+  border-bottom-color: var(--pomegranate);
+}
+
+.result-snippet {
+  margin-top: 0.35rem;
+  padding-inline-start: 0.85rem;
+  border-inline-start: 2px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  line-height: 2;
+}
+
+.search-prompt {
+  margin-top: 1.5rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.locale-en .search-prompt {
+  font-style: italic;
+}
+
+/* ---------- By-century ---------- */
+
+.century-poets {
+  list-style: none;
+  margin: 0 0 3rem;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.century-poet-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.century-poet-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.85rem;
+  min-width: 0;
+}
+
+.century-poet-name {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+
+.locale-ur .century-poet-name {
+  font-size: 1.2rem;
+  line-height: 1.9;
+}
+
+.century-poet-link:hover .century-poet-name {
+  color: var(--pomegranate);
+}
+
+.century-poet-sub {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.century-poet-sub.fa-title {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 0.98rem;
+  line-height: 1.9;
+}
+
+.century-poet-life {
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  line-height: 1.8;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.other-centuries {
+  max-width: 44rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.other-centuries .section-title {
+  margin-bottom: 0.7rem;
+}
+
+/* ---------- Poet profile ---------- */
+
+.poet-masthead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 0.5rem 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.poet-masthead-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.poet-name {
+  font-size: clamp(2.7rem, 5.6vw, 4.35rem);
+  font-weight: 600;
+  line-height: 1.12;
+}
+
+.locale-fa .poet-name {
+  font-size: clamp(2.4rem, 5vw, 3.9rem);
+  line-height: 1.45;
+}
+
+.locale-ur .poet-name {
+  font-size: clamp(2rem, 4.2vw, 3.15rem);
+  line-height: 1.85;
+}
+
+.poet-name-fa {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1.55rem;
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+.poet-name-sub {
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+.poet-life {
+  margin-top: 0.15rem;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.8;
+  color: var(--pomegranate);
+  font-variant-numeric: tabular-nums;
+}
+
+.poet-seal {
+  width: 4.4rem;
+  height: 4.4rem;
+  flex: none;
+  margin-top: 0.35rem;
+  color: var(--brass);
+  opacity: 0.65;
+}
+
+.life-record {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 2.5rem;
+  margin: 0;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.life-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.life-row dt {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.locale-fa .life-row dt,
+.locale-ur .life-row dt {
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.life-row dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  line-height: 1.85;
+  color: var(--ink-soft);
+}
+
+.life-year {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.life-place {
+  color: var(--ink-soft);
+}
+
+.life-place-fa {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.poet-body {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2rem, 4.5vw, 3rem);
+  padding-top: 1.85rem;
+}
+
+.poet-bio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 48rem;
+}
+
+.bio-generated {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.bio-persian {
+  font-size: 1.02rem;
+  line-height: 2.1;
+  color: var(--ink-soft);
+}
+
+.bio-generate {
+  margin-top: 0.25rem;
+}
+
+.poet-sample {
+  position: relative;
+  max-width: 54rem;
+  margin: 0;
+  padding: clamp(1.15rem, 2.8vw, 1.9rem) clamp(1.1rem, 3vw, 2.25rem);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+
+.poet-sample::before {
+  content: "";
+  position: absolute;
+  inset: 0.35rem;
+  border: 1px solid var(--rule-soft);
+  pointer-events: none;
+}
+
+.sample-rule {
+  display: block;
+  width: 7.5rem;
+  height: 1.15rem;
+  margin-bottom: 0.55rem;
+  color: var(--brass);
+}
+
+.sample-kicker {
+  margin-bottom: 0.65rem;
+}
+
+.sample-quote {
+  margin: 0;
+}
+
+.sample-verses {
+  font-size: clamp(1.3rem, 2.5vw, 1.65rem);
+  line-height: 2.15;
+  color: var(--ink);
+}
+
+.sample-verses p {
+  margin: 0;
+}
+
+.sample-verses p:nth-child(even) {
+  padding-inline-start: 1.75rem;
+}
+
+.sample-cite {
+  margin-top: 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.sample-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  color: var(--pomegranate);
+}
+
+.sample-link .fa-title {
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.sample-link:hover {
+  color: var(--pomegranate-deep);
+}
+
+.index-section {
+  margin-top: 2.5rem;
+}
+
+.poet-body > .index-section,
+.poet-body > .empty-note {
+  margin-top: 0;
+}
+
+.numbered-index,
+.poem-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.numbered-row,
+.poem-index-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule-soft);
+  color: var(--ink);
+}
+
+.poem-index-row {
+  align-items: center;
+}
+
+.row-number {
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.75;
+  color: var(--ink);
+  transition: color 0.15s ease;
+}
+
+.numbered-row:hover .row-title,
+.poem-index-row:hover .row-title {
+  color: var(--pomegranate);
+}
+
+.row-arrow {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--faint);
+  transition: color 0.15s ease;
+}
+
+.numbered-row:hover .row-arrow,
+.poem-index-row:hover .row-arrow {
+  color: var(--pomegranate);
+}
+
+.poem-index-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.row-meta {
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+/* ---------- Category page ---------- */
+
+.category-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 54rem;
+  margin-bottom: 2.25rem;
+  padding-bottom: 1.4rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.category-title {
+  font-family: var(--font-amiri), "Amiri", serif;
+  font-size: clamp(2.1rem, 4.4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.category-description {
+  max-width: 44rem;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 2.05;
+}
+
+/* ---------- Responsive editorial ---------- */
+
+@media (max-width: 960px) {
+  .frontispiece {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+
+  .frontispiece-plate {
+    justify-self: start;
+    max-width: 22rem;
+  }
+
+  .excerpt-list {
+    grid-template-columns: 1fr;
+  }
+
+  .excerpt {
+    padding-inline: 0;
+    padding-block: 1.45rem;
+    border-inline-start: none;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  .excerpt:first-child {
+    padding-top: 0.25rem;
+    border-top: none;
+  }
+
+  .excerpt:last-child {
+    padding-bottom: 0.25rem;
+  }
+
+  .poet-ledger-row {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+  }
+
+  .ledger-meta {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .section-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .section-lede {
+    flex-basis: 100%;
+    text-align: start;
+  }
+}
+
+@media (max-width: 760px) {
+  .featured-roster {
+    grid-template-columns: 1fr;
+  }
+
+  .letter-group {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .letter-head {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.7rem;
+  }
+
+  .letter-glyph {
+    font-size: 2.2rem;
+  }
+
+  .poet-directory {
+    grid-template-columns: 1fr;
+  }
+
+  .search-desk {
+    grid-template-columns: 1fr;
+    gap: 1.1rem;
+  }
+
+  .search-submit {
+    justify-self: start;
+  }
+
+  .century-poet-row {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+  }
+
+  .century-poet-life {
+    grid-column: 2;
+  }
+
+  .poet-seal {
+    width: 3.2rem;
+    height: 3.2rem;
+  }
+
+  .page-head-plate {
+    display: none;
+  }
+
+  .life-record {
+    gap: 0.5rem 1.5rem;
+  }
+
+  .numbered-row,
+  .poem-index-row {
+    grid-template-columns: 2.35rem minmax(0, 1fr) auto;
+    gap: 0.3rem 0.7rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .archive-ledger {
+    gap: 0.85rem 1.5rem;
+  }
+
+  .archive-stat + .archive-stat {
+    padding-inline-start: 1.5rem;
+  }
+
+  .frontispiece-plate {
+    max-width: 100%;
+  }
+
+  .poet-masthead {
+    gap: 0.75rem;
+  }
+
+  .poet-seal {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .search-result {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .century-poet-row {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.25rem 0.6rem;
+  }
+
+  .poet-ledger-row {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.25rem 0.6rem;
+  }
+
+  .numbered-row,
+  .poem-index-row {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+  }
+}

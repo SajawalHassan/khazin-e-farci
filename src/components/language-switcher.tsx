@@ -1,26 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { LOCALES, localeName, type Locale } from "@/lib/i18n";
+import { usePathname, useSearchParams } from "next/navigation";
+import { LOCALES, localeFontClass, localeName, t, type Locale } from "@/lib/i18n";
 
 export function LanguageSwitcher({ lang }: { lang: Locale }) {
   const pathname = usePathname() || `/${lang}`;
+  const searchParams = useSearchParams();
   const rest = pathname.replace(/^\/(fa|ur|en)(?=\/|$)/, "");
+  const query = searchParams.toString();
+  const suffix = query ? `?${query}` : "";
+
   return (
-    <div className="flex items-center gap-2" aria-label="Language">
-      {LOCALES.map((l) => {
-        const href = `/${l}${rest || ""}`;
+    <nav className="lang-switcher" aria-label={t(lang, "language")}>
+      {LOCALES.map((locale) => {
+        const active = locale === lang;
         return (
           <Link
-            key={l}
-            href={href}
-            className={`px-2 py-1 rounded border ${l === lang ? "border-accent text-accent bg-accent-soft" : "border-transparent text-muted hover:text-foreground"}`}
+            key={locale}
+            href={`/${locale}${rest}${suffix}`}
+            hrefLang={locale}
+            lang={locale}
+            className={`lang-link ${localeFontClass(locale)}`}
+            aria-current={active ? "true" : undefined}
           >
-            {localeName(l)}
+            {localeName(locale)}
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 }

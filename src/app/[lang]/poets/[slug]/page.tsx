@@ -1,13 +1,30 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
-import { getCategoryPoems, getChildCategories, getPoetBySlug, getPoetRootCategory } from "@/lib/db/queries";
-import { t, type Locale } from "@/lib/i18n";
-import { formatCentury, poetFullName } from "@/lib/text";
-import { centuryFromYear } from "@/lib/text";
+import { Suspense } from "react";
+import {
+  getCategoryPoems,
+  getChildCategories,
+  getPoetBySlug,
+  getPoetRootCategory,
+  getPoetSampleCouplet,
+} from "@/lib/db/queries";
+import { sampleUrlForPoet } from "@/lib/editorial";
+import {
+  formatCenturyLabel,
+  formatHijriYearLocale,
+  formatNumber,
+  formatPoemFormat,
+  formatPoetLife,
+  localizeDigits,
+} from "@/lib/display";
+import { localeDir, t, tp, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
+import { centuryFromYear, poetFullName } from "@/lib/text";
 import { poetDisplayName, poetPersianName } from "@/lib/poet-display";
 import { GenerateTranslationButton } from "@/components/generate-translation";
+import { CornerMotif, Rosette, RuleOrnament } from "@/components/motifs";
+import { RouteLoading } from "@/components/route-loading";
+import Image from "next/image";
 import { TRANSLATION_LOCALE } from "@/lib/translations/config";
 import { displayablePoetDescription } from "@/lib/translations/poet-service";
 import { pgPoetDescriptionStore } from "@/lib/translations/poet-store";
@@ -26,7 +43,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/poets/[slu
 
 export default function PoetPage(props: PageProps<"/[lang]/poets/[slug]">) {
   return (
-    <Suspense fallback={<div className="muted">Loading...</div>}>
+    <Suspense fallback={<RouteLoading />}>
       <PoetPageContent params={props.params} />
     </Suspense>
   );
@@ -40,147 +57,285 @@ async function PoetPageContent({ params }: { params: PageProps<"/[lang]/poets/[s
 async function PoetContent({ lang, slug }: { lang: Locale; slug: string }) {
   const poet = await getPoetBySlug(slug);
   if (!poet) notFound();
-  const [root, descriptionRow] = await Promise.all([
+  const [root, descriptionRow, sample] = await Promise.all([
     getPoetRootCategory(poet.id),
     lang === "en" ? pgPoetDescriptionStore.get(poet.id, TRANSLATION_LOCALE) : Promise.resolve(null),
+    getPoetSampleCouplet(poet.id, sampleUrlForPoet(poet.slug)),
   ]);
   const [children, rootPoems] = root
     ? await Promise.all([getChildCategories(root.id), getCategoryPoems(root.id)])
     : [[], []];
-  const century = centuryFromYear(poet.deathYearLHijri ?? poet.birthYearLHijri, poet.validDeathDate ?? poet.validBirthDate);
+  const century = centuryFromYear(
+    poet.deathYearLHijri ?? poet.birthYearLHijri,
+    poet.validDeathDate ?? poet.validBirthDate,
+  );
   const canonical = buildCanonicalPoetDescription(poet);
   const eligibility = checkPoetEligibility(canonical);
   const generated = lang === "en" ? displayablePoetDescription(descriptionRow, canonical) : null;
 
   const displayName = poetDisplayName(poet, lang);
   const secondaryPersianName = poetFullName(poet.nameFa, poet.nicknameFa) ?? poetPersianName(poet);
+  const fullName = poetFullName(poet.nameFa, poet.nicknameFa);
+  const life = formatPoetLife(poet, lang);
+  const rtl = localeDir(lang) === "rtl";
+  const forwardArrow = rtl ? "←" : "→";
 
-  const lifeDetail = (
-    kind: "birth" | "death",
-    persianPlace: string | null,
-    englishPlace: string | null,
-    yearText: string | null,
-  ) => {
-    const placeParts: ReactNode[] = [];
-    if (englishPlace) {
-      placeParts.push(englishPlace);
-      if (persianPlace) {
-        placeParts.push(<span key="fa" dir="rtl" lang="fa">({persianPlace})</span>);
-      }
-    } else if (persianPlace) {
-      placeParts.push(<span key="fa" dir="rtl" lang="fa">{persianPlace}</span>);
-    }
-    const parts: ReactNode[] = [];
-    if (placeParts.length > 0) {
-      parts.push(
-        <span key="place">
-          {placeParts.map((part, i) => (
-            <span key={i}>{i > 0 ? " " : null}{part}</span>
-          ))}
-        </span>,
-      );
-    }
-    if (yearText) parts.push(yearText);
-    if (parts.length === 0) return null;
-    return (
-      <span>
-        {t(lang, kind)}:{" "}
-        {parts.map((part, i) => (
-          <span key={i}>{i > 0 ? ", " : null}{part}</span>
-        ))}
-      </span>
+  const lifeRows: Array<{
+    key: "birth" | "death";
+    year: string | null;
+    place: string | null;
+    placeFa: string | null;
+  }> = (["birth", "death"] as const).flatMap((kind) => {
+    const isBirth = kind === "birth";
+    const persianPlace = isBirth ? poet.birthPlace : poet.deathPlace;
+    const englishPlace = isBirth ? generated?.body.birthPlaceEn : generated?.body.deathPlaceEn;
+    const year = formatHijriYearLocale(
+      isBirth ? poet.birthYearLHijri : poet.deathYearLHijri,
+      isBirth ? poet.validBirthDate : poet.validDeathDate,
+      lang,
     );
-  };
-
-  const birthDetail = lifeDetail(
-    "birth",
-    poet.birthPlace,
-    generated?.body.birthPlaceEn ?? null,
-    generated ? generated.body.birthYearText : canonical.birthYearText,
-  );
-  const deathDetail = lifeDetail(
-    "death",
-    poet.deathPlace,
-    generated?.body.deathPlaceEn ?? null,
-    generated ? generated.body.deathYearText : canonical.deathYearText,
-  );
+    const place = (lang === "en" ? englishPlace : null) ?? persianPlace;
+    const placeFa = lang === "en" && englishPlace && persianPlace ? persianPlace : null;
+    if (!year && !place && !placeFa) return [];
+    return [{ key: kind, year, place, placeFa }];
+  });
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-3">
-        <Link href={`/${lang}/poets`} className="text-sm text-muted hover:text-accent">{t(lang, "poets")}</Link>
-        <div>
-          <h1 className="text-3xl font-semibold">{displayName}</h1>
+    <div className="poet-page">
+      <nav className="breadcrumb" aria-label={t(lang, "browse")}>
+        <Link href={`/${lang}/poets`}>{t(lang, "poets")}</Link>
+        <span className="crumb-sep" aria-hidden="true">
+          /
+        </span>
+        <span aria-current="page">{displayName}</span>
+      </nav>
+
+      <header className="poet-masthead">
+        <div className="poet-masthead-text">
+          <p className="kicker">{t(lang, "poet")}</p>
+          <h1 className="poet-name">{displayName}</h1>
           {lang === "en" ? (
-            <p className="text-sm text-muted mt-1" dir="rtl" lang="fa">{secondaryPersianName}</p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-          {birthDetail}
-          {deathDetail}
-          {century ? <Link className="underline underline-offset-2" href={`/${lang}/poets/by-century/${century}`}>{formatCentury(century)}</Link> : <span>{t(lang, "centuryUnknown")}</span>}
-        </div>
-        {generated ? (
-          <div className="space-y-2">
-            <p className="max-w-3xl leading-8 whitespace-pre-line" dir="ltr" lang="en">{generated.body.description}</p>
-            <p className="text-xs text-muted">
-              {t(lang, "machineTranslationLabel")} ·{" "}
-              {t(lang, generated.body.descriptionSource === "ganjoor_description_translated" ? "descriptionFromGanjoor" : "descriptionFromData")}
+            <p className="poet-name-fa fa-title" dir="rtl" lang="fa">
+              {secondaryPersianName}
             </p>
-          </div>
-        ) : (
-          <>
-            {poet.descriptionFa ? <p className="max-w-3xl leading-8 whitespace-pre-line" dir="rtl" lang="fa">{poet.descriptionFa}</p> : null}
-            {lang === "en" ? (
-              eligibility.eligible ? (
-                <GenerateTranslationButton
-                  id={poet.id}
-                  kind="poet"
-                  labels={{
-                    generate: t(lang, "generatePoetDescription"),
-                    generating: t(lang, "generatingPoetDescription"),
-                    failed: t(lang, "poetDescriptionFailed"),
-                    rateLimit: t(lang, "poetDescriptionRateLimit"),
-                    timeout: t(lang, "poetDescriptionTimeout"),
-                    retry: t(lang, "retryPoetDescription"),
-                  }}
-                />
-              ) : (
-                <p className="text-xs text-muted">{t(lang, "translationUnavailable")}</p>
-              )
-            ) : null}
-          </>
-        )}
-      </div>
+          ) : fullName ? (
+            <p className="poet-name-sub">{fullName}</p>
+          ) : null}
+          {life ? <p className="poet-life">{life}</p> : null}
+        </div>
+        <Rosette className="poet-seal" />
+      </header>
 
-      {children.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">{t(lang, "collections")}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {children.map((c) => (
-              <Link key={c.id} href={poetHref(lang, c.fullUrl)} className="card px-4 py-3 hover:border-[#c9b896]">
-                <div className="font-medium">{c.titleFa}</div>
+      {slug === "ferdousi" && (
+        <figure className="poet-page-plate" aria-hidden="true">
+          <div className="plate-frame">
+            <CornerMotif className="plate-corner plate-corner-tl" />
+            <CornerMotif className="plate-corner plate-corner-tr" />
+            <CornerMotif className="plate-corner plate-corner-bl" />
+            <CornerMotif className="plate-corner plate-corner-br" />
+            <Image
+              src="/manuscripts/shahnameh-rustam.jpg"
+              alt=""
+              width={900}
+              height={662}
+              className="plate-image"
+            />
+          </div>
+          <figcaption className="plate-caption">
+            <Rosette className="plate-caption-mark" />
+            <span>{t(lang, "shahnamehPlateCaption")}</span>
+          </figcaption>
+        </figure>
+      )}
+
+      <dl className="life-record">
+        {lifeRows.map((row) => (
+          <div className="life-row" key={row.key}>
+            <dt>{t(lang, row.key)}</dt>
+            <dd>
+              {row.year ? <span className="life-year">{row.year}</span> : null}
+              {row.place ? (
+                <span className="life-place">
+                  {row.place}
+                  {row.placeFa ? (
+                    <span className="life-place-fa" dir="rtl" lang="fa">
+                      {" "}
+                      ({row.placeFa})
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+              {!row.year && !row.place ? <span>{t(lang, "unknown")}</span> : null}
+            </dd>
+          </div>
+        ))}
+        <div className="life-row">
+          <dt>{t(lang, "century")}</dt>
+          <dd>
+            {century ? (
+              <Link className="inline-link" href={`/${lang}/poets/by-century/${century}`}>
+                {formatCenturyLabel(century, lang)}
               </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
+            ) : (
+              t(lang, "centuryUnknown")
+            )}
+          </dd>
+        </div>
+      </dl>
 
-      {rootPoems.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">{t(lang, "poems")}</h2>
-          <ul className="space-y-2">
-            {rootPoems.map((p) => (
-              <li key={p.id}>
-                <Link href={poetHref(lang, p.fullUrl)} className="text-accent hover:underline underline-offset-2">{p.titleFa}</Link>
-              </li>
-            ))}
-          </ul>
+      <div className="poet-body">
+        <section className="poet-bio" aria-label={t(lang, "lifeRecord")}>
+          {generated ? (
+            <div className="bio-generated">
+              <p className="prose-body" dir="ltr" lang="en">
+                {generated.body.description}
+              </p>
+              <p className="micro-note">
+                {t(lang, "machineTranslationLabel")} ·{" "}
+                {t(
+                  lang,
+                  generated.body.descriptionSource === "ganjoor_description_translated"
+                    ? "descriptionFromGanjoor"
+                    : "descriptionFromData",
+                )}
+              </p>
+            </div>
+          ) : (
+            <>
+              {poet.descriptionFa ? (
+                <p className="fa-prose bio-persian" dir="rtl" lang="fa">
+                  {poet.descriptionFa}
+                </p>
+              ) : null}
+              {lang === "en" ? (
+                eligibility.eligible ? (
+                  <div className="bio-generate">
+                    <GenerateTranslationButton
+                      id={poet.id}
+                      kind="poet"
+                      labels={{
+                        generate: t(lang, "generatePoetDescription"),
+                        generating: t(lang, "generatingPoetDescription"),
+                        failed: t(lang, "poetDescriptionFailed"),
+                        rateLimit: t(lang, "poetDescriptionRateLimit"),
+                        timeout: t(lang, "poetDescriptionTimeout"),
+                        retry: t(lang, "retryPoetDescription"),
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <p className="micro-note">{t(lang, "translationUnavailable")}</p>
+                )
+              ) : null}
+            </>
+          )}
         </section>
-      ) : null}
-      {children.length === 0 && rootPoems.length === 0 ? (
-        <p className="text-muted">{t(lang, "noPoems")}</p>
-      ) : null}
+
+        {sample && sample.lines.length > 0 ? (
+          <section className="poet-sample" aria-labelledby="sample-heading">
+            <RuleOrnament className="sample-rule" />
+            <h2 id="sample-heading" className="kicker sample-kicker">
+              {t(lang, "fromPoetVerse")}
+            </h2>
+            <blockquote className="sample-quote">
+              <div className="sample-verses fa-poetry" dir="rtl" lang="fa">
+                {sample.lines.map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+              </div>
+              <footer className="sample-cite">
+                <Link href={poetHref(lang, sample.fullUrl)} className="sample-link">
+                  <span className="fa-title" dir="rtl" lang="fa">
+                    {sample.titleFa}
+                  </span>
+                  <span className="action-arrow" aria-hidden="true">
+                    {forwardArrow}
+                  </span>
+                </Link>
+              </footer>
+            </blockquote>
+          </section>
+        ) : null}
+
+        {children.length > 0 ? (
+          <section className="index-section" aria-labelledby="collections-heading">
+            <header className="section-head small">
+              <div className="section-heading">
+                <h2 id="collections-heading" className="section-title">
+                  {t(lang, "collections")}
+                </h2>
+              </div>
+              <span className="section-count">{formatNumber(children.length, lang)}</span>
+            </header>
+            <ol className="numbered-index">
+              {children.map((child, index) => (
+                <li key={child.id}>
+                  <Link href={poetHref(lang, child.fullUrl)} className="numbered-row">
+                    <span className="row-number" aria-hidden="true">
+                      {localizeDigits(String(index + 1).padStart(2, "0"), lang)}
+                    </span>
+                    <span className="row-title fa-title" dir="rtl" lang="fa">
+                      {child.titleFa}
+                    </span>
+                    <span className="row-arrow" aria-hidden="true">
+                      {forwardArrow}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+
+        {rootPoems.length > 0 ? (
+          <section className="index-section" aria-labelledby="poems-heading">
+            <header className="section-head small">
+              <div className="section-heading">
+                <h2 id="poems-heading" className="section-title">
+                  {t(lang, "poems")}
+                </h2>
+              </div>
+              <span className="section-count">{formatNumber(rootPoems.length, lang)}</span>
+            </header>
+            <ol className="poem-index">
+              {rootPoems.map((poem, index) => {
+                const meta = [
+                  formatPoemFormat(poem.format, lang),
+                  poem.coupletsCount != null
+                    ? tp(lang, "coupletsCount", {
+                        count: formatNumber(poem.coupletsCount, lang),
+                      })
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <li key={poem.id}>
+                    <Link href={poetHref(lang, poem.fullUrl)} className="poem-index-row">
+                      <span className="row-number" aria-hidden="true">
+                        {localizeDigits(String(index + 1).padStart(2, "0"), lang)}
+                      </span>
+                      <span className="poem-index-main">
+                        <span className="row-title fa-title" dir="rtl" lang="fa">
+                          {poem.titleFa}
+                        </span>
+                        {meta ? <span className="row-meta">{meta}</span> : null}
+                      </span>
+                      <span className="row-arrow" aria-hidden="true">
+                        {forwardArrow}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ) : null}
+
+        {children.length === 0 && rootPoems.length === 0 ? (
+          <p className="empty-note">{t(lang, "noPoems")}</p>
+        ) : null}
+      </div>
     </div>
   );
 }

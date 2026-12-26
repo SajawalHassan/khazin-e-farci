@@ -1,0 +1,73 @@
+/* Design tokens — "The Persian Literary Sanctuary" */
+
+:root {
+  color-scheme: light;
+
+  --paper: #f2e9d8;
+  --paper-deep: #e8dcc5;
+  --surface: #f8f2e6;
+  --surface-strong: #fcf8ef;
+  --ink: #2a2118;
+  --ink-soft: #4e4032;
+  --muted: #6f5f4c;
+  --faint: #94826c;
+
+  --rule: #d1c0a4;
+  --rule-soft: #dfd3be;
+  --rule-strong: #a58d69;
+
+  --pomegranate: #7d2b29;
+  --pomegranate-deep: #5f1f1e;
+  --pomegranate-wash: #f0dfd7;
+
+  --garden: #425944;
+  --garden-wash: #e3e8da;
+
+  --brass: #7c5e2a;
+  --brass-bright: #b08e50;
+  --brass-wash: #eee1c9;
+
+  --on-accent: #fbf4e6;
+  --focus: #7d2b29;
+  --selection: #e8d3b6;
+
+  --paper-wash-a: rgba(176, 142, 80, 0.12);
+  --paper-wash-b: rgba(125, 43, 41, 0.06);
+
+  --reader-size: 1.32rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #171310;
+  --paper-deep: #1d1713;
+  --surface: #201a15;
+  --surface-strong: #251e18;
+  --ink: #efe4d0;
+  --ink-soft: #d2c2aa;
+  --muted: #a8957e;
+  --faint: #84725d;
+
+  --rule: #3c3127;
+  --rule-soft: #2d251d;
+  --rule-strong: #5f4e3b;
+
+  --pomegranate: #da8f82;
+  --pomegranate-deep: #eab0a5;
+  --pomegranate-wash: #2e1f1b;
+
+  --garden: #9ab093;
+  --garden-wash: #1e2820;
+
+  --brass: #c6a46a;
+  --brass-bright: #d9ba80;
+  --brass-wash: #2b2418;
+
+  --on-accent: #1a1410;
+  --focus: #e0a598;
+  --selection: #4b3a29;
+
+  --paper-wash-a: rgba(214, 181, 122, 0.06);
+  --paper-wash-b: rgba(218, 143, 130, 0.05);
+}

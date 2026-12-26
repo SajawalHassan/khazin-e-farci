@@ -1,3 +1,5 @@
+import { RouteLoading } from "@/components/route-loading";
+
 export default function Loading() {
-  return <div className="text-muted py-8">Loading…</div>;
+  return <RouteLoading />;
 }
