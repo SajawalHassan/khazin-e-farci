@@ -324,33 +324,6 @@
   line-height: 1.75;
 }
 
-.regenerate-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-
-.regenerate-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-family: var(--font-body);
-  font-size: 0.8rem;
-  font-weight: 500;
-  line-height: 1.7;
-  text-decoration: none;
-  transition: color var(--dur-fast) var(--ease);
-}
-
-.regenerate-link:hover:not(:disabled) {
-  color: var(--accent-bright);
-}
-
-.regenerate-link:disabled {
-  opacity: 0.5;
-}
-
 /* ---------- Breadcrumb ---------- */
 
 .breadcrumb {

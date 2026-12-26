@@ -77,8 +77,6 @@ export const en = {
   vocabularyRateLimit: "Vocabulary generation limit reached. Please try again later.",
   vocabularyTimeout: "Vocabulary generation is taking longer than expected. Please try again.",
   retryVocabulary: "Retry vocabulary",
-  regenerateTranslation: "Regenerate translation",
-  regenerateVocabulary: "Regenerate vocabulary",
   vocabularyUnavailable: "This poem has no extractable Persian vocabulary.",
   vocabularyTooManyWords: "This poem has too many unique words for on-demand vocabulary.",
   vocabularyTooLong: "This poem is too long for on-demand vocabulary.",

@@ -100,8 +100,6 @@ export type PoemArtifactLabels = {
   vocabularyFailed: string;
   vocabularyRateLimit: string;
   vocabularyTimeout: string;
-  regenerateTranslation: string;
-  regenerateVocabulary: string;
   retry: string;
   retryVocabulary: string;
 };
@@ -112,9 +110,10 @@ const ENDPOINTS: Record<ArtifactKind, string> = {
 };
 
 /**
- * Combined /en controller: one user action kicks off translation and vocabulary
- * generation concurrently, while each artifact keeps its own state, error,
- * polling loop and retry/regenerate controls.
+ * Combined /en controller: one user action kicks off missing translation and
+ * vocabulary generation concurrently, while each artifact keeps its own state,
+ * error, polling loop and retry controls. Artifacts already saved in the DB are
+ * never regenerated.
  */
 export function GeneratePoemArtifacts({
   poemId,
@@ -160,10 +159,13 @@ export function GeneratePoemArtifacts({
     setStates((prev) => ({ ...prev, [kind]: next }));
   }, []);
 
+  const translationNeeded = translationEligible && !translationReady;
+  const vocabularyNeeded = vocabularyEligible && !vocabularyReady;
+
   const runArtifact = useCallback(
     async (kind: ArtifactKind) => {
-      if (kind === "translation" && !translationEligible) return;
-      if (kind === "vocabulary" && !vocabularyEligible) return;
+      if (kind === "translation" && (translationReady || !translationEligible)) return;
+      if (kind === "vocabulary" && (vocabularyReady || !vocabularyEligible)) return;
       const endpoint = ENDPOINTS[kind];
       const failedLabel = kind === "translation" ? labels.translationFailed : labels.vocabularyFailed;
       const rateLimitLabel = kind === "translation" ? labels.translationRateLimit : labels.vocabularyRateLimit;
@@ -214,17 +216,19 @@ export function GeneratePoemArtifacts({
         setArtifact(kind, { phase: "error", error: failedLabel, retryable: true });
       }
     },
-    [poemId, translationEligible, vocabularyEligible, labels, scheduleRefresh, setArtifact],
+    [poemId, translationEligible, translationReady, vocabularyEligible, vocabularyReady, labels, scheduleRefresh, setArtifact],
   );
 
   const handleGenerate = useCallback(() => {
     const tasks: Array<Promise<void>> = [];
-    if (translationEligible) tasks.push(runArtifact("translation"));
-    if (vocabularyEligible) tasks.push(runArtifact("vocabulary"));
+    if (translationNeeded) tasks.push(runArtifact("translation"));
+    if (vocabularyNeeded) tasks.push(runArtifact("vocabulary"));
     void Promise.allSettled(tasks);
-  }, [runArtifact, translationEligible, vocabularyEligible]);
+  }, [runArtifact, translationNeeded, vocabularyNeeded]);
 
   const busy = states.translation.phase === "generating" || states.vocabulary.phase === "generating";
+
+  if (!translationNeeded && !vocabularyNeeded) return null;
 
   return (
     <div className="artifact-controls">
@@ -248,30 +252,6 @@ export function GeneratePoemArtifacts({
           </p>
         );
       })}
-      {(translationEligible && translationReady) || (vocabularyEligible && vocabularyReady) ? (
-        <div className="regenerate-row">
-          {translationEligible && translationReady ? (
-            <button
-              type="button"
-              className="regenerate-link"
-              disabled={busy}
-              onClick={() => void runArtifact("translation")}
-            >
-              {labels.regenerateTranslation}
-            </button>
-          ) : null}
-          {vocabularyEligible && vocabularyReady ? (
-            <button
-              type="button"
-              className="regenerate-link"
-              disabled={busy}
-              onClick={() => void runArtifact("vocabulary")}
-            >
-              {labels.regenerateVocabulary}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }

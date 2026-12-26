@@ -1,12 +1,9 @@
 import type { Locale } from "./i18n";
+import { englishSlugName } from "./slug-display";
 
 /** Ganjoor's Latin URL slugs are used as the English display names (e.g. /hafez -> "Hafez"). */
 export function englishPoetName(slug: string): string {
-  return slug
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-    .join(" ");
+  return englishSlugName(slug);
 }
 
 export function poetPersianName(poet: { nicknameFa: string | null; nameFa: string }): string {

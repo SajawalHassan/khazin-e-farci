@@ -75,8 +75,6 @@ export const fa: Record<MessageKey, string> = {
   vocabularyRateLimit: "سهمیۀ ساخت واژه‌نامه به پایان رسید. بعدتر بکوشید.",
   vocabularyTimeout: "ساختن واژه‌نامه بیش از انتظار طول کشید. دوباره بکوشید.",
   retryVocabulary: "تلاش دوباره برای واژه‌نامه",
-  regenerateTranslation: "ساختن دوبارهٔ ترجمه",
-  regenerateVocabulary: "ساختن دوبارهٔ واژه‌نامه",
   vocabularyUnavailable: "در این شعر واژهٔ فارسیِ قابل استخراجی نیست.",
   vocabularyTooManyWords: "تعداد واژه‌های یکتای این شعر برای واژه‌نامهٔ برخط بسیار زیاد است.",
   vocabularyTooLong: "این شعر برای واژه‌نامهٔ برخط بیش از حد بلند است.",

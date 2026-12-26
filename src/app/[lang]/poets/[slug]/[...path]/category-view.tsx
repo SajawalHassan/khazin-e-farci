@@ -10,6 +10,7 @@ import { formatNumber, formatPoemFormat, localizeDigits } from "@/lib/display";
 import { localeDir, t, tp, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
 import { poetDisplayName } from "@/lib/poet-display";
+import { categoryDisplayName } from "@/lib/slug-display";
 
 export type CategoryViewProps = {
   lang: Locale;
@@ -40,16 +41,23 @@ async function CategoryViewContent({ lang, poet, category }: CategoryViewProps) 
         {visibleBreadcrumb.map((item) => (
           <span key={item.id} className="crumb-part">
             <span className="crumb-sep" aria-hidden="true">/</span>
-            <Link className="fa-title" dir="rtl" lang="fa" href={poetHref(lang, item.fullUrl)}>
-              {item.titleFa}
+            <Link
+              className={lang === "en" ? undefined : "fa-title"}
+              {...(lang === "en" ? {} : { dir: "rtl", lang: "fa" })}
+              href={poetHref(lang, item.fullUrl)}
+            >
+              {categoryDisplayName(item, lang)}
             </Link>
           </span>
         ))}
       </nav>
 
       <header className="category-head">
-        <h1 className="category-title" dir="rtl" lang="fa">
-          {category.titleFa}
+        <h1
+          className="category-title"
+          {...(lang === "en" ? {} : { dir: "rtl", lang: "fa" })}
+        >
+          {categoryDisplayName(category, lang)}
         </h1>
         {category.descriptionFa ? (
           <p className="fa-prose category-description" dir="rtl" lang="fa">{category.descriptionFa}</p>
@@ -71,7 +79,12 @@ async function CategoryViewContent({ lang, poet, category }: CategoryViewProps) 
                   <span className="row-number" aria-hidden="true">
                     {localizeDigits(String(index + 1).padStart(2, "0"), lang)}
                   </span>
-                  <span className="row-title fa-title" dir="rtl" lang="fa">{child.titleFa}</span>
+                  <span
+                    className={lang === "en" ? "row-title" : "row-title fa-title"}
+                    {...(lang === "en" ? {} : { dir: "rtl", lang: "fa" })}
+                  >
+                    {categoryDisplayName(child, lang)}
+                  </span>
                   <span className="row-arrow" aria-hidden="true">{forwardArrow}</span>
                 </Link>
               </li>

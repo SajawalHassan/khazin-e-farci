@@ -5,13 +5,19 @@ import { PoemView } from "./poem-view";
 import { CategoryView } from "./category-view";
 import { RouteLoading } from "@/components/route-loading";
 import { type Locale } from "@/lib/i18n";
+import { categoryDisplayName } from "@/lib/slug-display";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/poets/[slug]/[...path]">) {
-  const { slug, path } = await params;
+  const { lang, slug, path } = await params;
   const poem = await getPoemByPath(slug, path);
   if (poem) return { title: poem.titleFa, description: poem.poemSummaryFa?.slice(0, 160) ?? poem.fullTitleFa ?? undefined };
   const category = await getCategoryByPath(slug, path);
-  if (category) return { title: category.titleFa, description: category.descriptionFa?.slice(0, 160) };
+  if (category) {
+    return {
+      title: categoryDisplayName(category, lang as Locale),
+      description: category.descriptionFa?.slice(0, 160),
+    };
+  }
   return { title: "Poem" };
 }
 

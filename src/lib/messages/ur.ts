@@ -75,8 +75,6 @@ export const ur: Record<MessageKey, string> = {
   vocabularyRateLimit: "فرہنگ بنانے کی حد مکمل ہو گئی۔ بعد میں کوشش کریں۔",
   vocabularyTimeout: "فرہنگ بننے میں معمول سے زیادہ وقت لگ رہا ہے۔ دوبارہ کوشش کریں۔",
   retryVocabulary: "فرہنگ کے لیے دوبارہ کوشش",
-  regenerateTranslation: "ترجمہ دوبارہ بنائیں",
-  regenerateVocabulary: "فرہنگ دوبارہ بنائیں",
   vocabularyUnavailable: "اس شعر میں فرہنگ کے قابل فارسی الفاظ نہیں۔",
   vocabularyTooManyWords: "اس شعر کے منفرد الفاظ برخط فرہنگ کے لیے بہت زیادہ ہیں۔",
   vocabularyTooLong: "یہ شعر برخط فرہنگ کے لیے بہت طویل ہے۔",

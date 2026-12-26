@@ -16,6 +16,7 @@ import { formatNumber, formatPoemFormat } from "@/lib/display";
 import { localeDir, t, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
 import { poetDisplayName } from "@/lib/poet-display";
+import { categoryDisplayName } from "@/lib/slug-display";
 import { getTranslationConfig, TRANSLATION_LOCALE } from "@/lib/translations/config";
 import { displayableTranslation } from "@/lib/translations/service";
 import { pgTranslationStore } from "@/lib/translations/store";
@@ -126,7 +127,8 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
         </section>
       ) : null}
 
-      {lang === "en" && (eligibility.eligible || vocabEligibility.eligible) ? (
+      {lang === "en" &&
+      ((eligibility.eligible && !translation) || (vocabEligibility.eligible && !vocabulary)) ? (
         <section className="apparatus-block apparatus-generation">
           <h2 className="apparatus-title">{t(lang, "englishApparatus")}</h2>
           <GeneratePoemArtifacts
@@ -144,8 +146,6 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
               vocabularyFailed: t(lang, "vocabularyFailed"),
               vocabularyRateLimit: t(lang, "vocabularyRateLimit"),
               vocabularyTimeout: t(lang, "vocabularyTimeout"),
-              regenerateTranslation: t(lang, "regenerateTranslation"),
-              regenerateVocabulary: t(lang, "regenerateVocabulary"),
               retry: t(lang, "retryTranslation"),
               retryVocabulary: t(lang, "retryVocabulary"),
             }}
@@ -164,8 +164,12 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
         {visibleBreadcrumb.map((item) => (
           <span key={item.id} className="crumb-part">
             <span className="crumb-sep" aria-hidden="true">/</span>
-            <Link className="fa-title" dir="rtl" lang="fa" href={poetHref(lang, item.fullUrl)}>
-              {item.titleFa}
+            <Link
+              className={lang === "en" ? undefined : "fa-title"}
+              {...(lang === "en" ? {} : { dir: "rtl", lang: "fa" })}
+              href={poetHref(lang, item.fullUrl)}
+            >
+              {categoryDisplayName(item, lang)}
             </Link>
           </span>
         ))}

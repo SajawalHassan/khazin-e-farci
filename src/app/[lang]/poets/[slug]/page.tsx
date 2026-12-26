@@ -20,6 +20,7 @@ import { localeDir, t, tp, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
 import { centuryFromYear, poetFullName } from "@/lib/text";
 import { poetDisplayName, poetPersianName } from "@/lib/poet-display";
+import { categoryDisplayName } from "@/lib/slug-display";
 import { GenerateTranslationButton } from "@/components/generate-translation";
 import { CornerMotif } from "@/components/motifs";
 import { RouteLoading } from "@/components/route-loading";
@@ -264,8 +265,11 @@ async function PoetContent({ lang, slug }: { lang: Locale; slug: string }) {
                     <span className="row-number" aria-hidden="true">
                       {localizeDigits(String(index + 1).padStart(2, "0"), lang)}
                     </span>
-                    <span className="row-title fa-title" dir="rtl" lang="fa">
-                      {child.titleFa}
+                    <span
+                      className={lang === "en" ? "row-title" : "row-title fa-title"}
+                      {...(lang === "en" ? {} : { dir: "rtl", lang: "fa" })}
+                    >
+                      {categoryDisplayName(child, lang)}
                     </span>
                     <span className="row-arrow" aria-hidden="true">
                       {forwardArrow}
