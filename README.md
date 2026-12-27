@@ -93,6 +93,7 @@ Open http://localhost:3000 (redirects to `/fa`).
 - `pnpm db:push` - push Drizzle schema to Postgres
 - `pnpm import:ganjoor [dataDir] [limitPoems]` - import ganjoor-data
 - `pnpm index:search` - rebuild Typesense index
+- `pnpm vocab:backfill-roman-urdu [--limit=N]` - backfill Roman Urdu pronunciations for existing ready vocabularies and promote them to the current vocabulary methodology (resumable)
 
 ## On-demand English translation
 

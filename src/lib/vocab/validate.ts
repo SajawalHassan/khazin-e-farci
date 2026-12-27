@@ -3,6 +3,8 @@ import {
   VOCAB_SCHEMA_VERSION,
 } from "./config";
 import { normalizePersianWord } from "./normalize";
+import { VOCAB_MIN_TOKEN_LENGTH } from "./policy";
+import { isValidRomanUrdu } from "./roman-urdu";
 import type {
   StoredPoemVocabularyBody,
   VocabularyContextualResponse,
@@ -17,14 +19,27 @@ export type ValidatedDictionaryEntry = {
   wordKey: string;
   surfaceDisplay: string;
   lemma: string | null;
+  romanUrdu: string;
   enEquivalent: string;
   definition: string;
   pos: string[];
 };
 
 function assertEnglish(text: string, code: string): void {
+  if (!text.trim()) {
+    throw new TranslationGenerationError("vocab_empty_meaning", "English vocabulary field is empty");
+  }
   if (PERSIAN_SCRIPT.test(text)) {
     throw new TranslationGenerationError(code, "English vocabulary field contains Persian script");
+  }
+}
+
+function assertRomanUrdu(text: string): void {
+  if (!isValidRomanUrdu(text)) {
+    throw new TranslationGenerationError(
+      "vocab_invalid_roman_urdu",
+      "Roman Urdu pronunciation must use readable ASCII Latin letters",
+    );
   }
 }
 
@@ -40,7 +55,7 @@ export function validateDictionaryResponse(
     if (!expected.has(item.wordKey) || seen.has(item.wordKey)) {
       throw new TranslationGenerationError("vocab_key_mismatch", "Model returned unexpected or duplicate word keys");
     }
-    if (normalizePersianWord(item.wordKey) !== item.wordKey) {
+    if (normalizePersianWord(item.wordKey, { minTokenLength: VOCAB_MIN_TOKEN_LENGTH }) !== item.wordKey) {
       throw new TranslationGenerationError("vocab_key_unnormalized", "Model altered a normalized word key");
     }
     seen.add(item.wordKey);
@@ -53,6 +68,7 @@ export function validateDictionaryResponse(
   const out: ValidatedDictionaryEntry[] = [];
   for (const [wordKey, source] of expected) {
     const item = byKey.get(wordKey)!;
+    assertRomanUrdu(item.romanUrdu);
     assertEnglish(item.enEquivalent, "vocab_untranslated_equivalent");
     assertEnglish(item.definition, "vocab_untranslated_definition");
     if (item.lemma) {
@@ -64,6 +80,7 @@ export function validateDictionaryResponse(
       wordKey,
       surfaceDisplay: source.surface,
       lemma: item.lemma ?? null,
+      romanUrdu: item.romanUrdu,
       enEquivalent: item.enEquivalent,
       definition: item.definition,
       pos: item.pos,
@@ -96,6 +113,7 @@ export type DisplayableDictionaryEntry = {
   wordKey: string;
   surfaceDisplay: string;
   lemma: string | null;
+  romanUrdu: string;
   enEquivalent: string;
   definition: string;
   pos: string[];
@@ -108,12 +126,14 @@ export function validateDictionaryEntry(
 ): DisplayableDictionaryEntry | null {
   if (!row || row.status !== "ready" || !row.isActive || row.methodologyHash !== methodologyHash) return null;
   if (!row.enEquivalent?.trim() || !row.definition?.trim()) return null;
+  if (!isValidRomanUrdu(row.romanUrdu ?? "")) return null;
   if (!Array.isArray(row.pos) || row.pos.length === 0) return null;
   if (PERSIAN_SCRIPT.test(row.enEquivalent) || PERSIAN_SCRIPT.test(row.definition)) return null;
   return {
     wordKey: row.wordKey,
     surfaceDisplay: row.surfaceDisplay,
     lemma: row.lemma ?? null,
+    romanUrdu: row.romanUrdu,
     enEquivalent: row.enEquivalent,
     definition: row.definition,
     pos: row.pos,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ROMAN_URDU_LENGTH, ROMAN_URDU_PATTERN } from "./roman-urdu";
 
 export const VOCAB_POS_VALUES = [
   "noun",
@@ -18,10 +19,29 @@ export const VOCAB_POS_VALUES = [
 export const VocabPosSchema = z.enum(VOCAB_POS_VALUES);
 export type VocabPos = z.infer<typeof VocabPosSchema>;
 
+const RomanUrduSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_ROMAN_URDU_LENGTH)
+  .regex(ROMAN_URDU_PATTERN, "Roman Urdu must use ASCII Latin letters, spaces, hyphens or apostrophes");
+
+export const VocabularyRomanUrduItemSchema = z.object({
+  wordKey: z.string().trim().min(1),
+  romanUrdu: RomanUrduSchema,
+});
+export type VocabularyRomanUrduItem = z.infer<typeof VocabularyRomanUrduItemSchema>;
+
+export const VocabularyRomanUrduResponseSchema = z.object({
+  words: z.array(VocabularyRomanUrduItemSchema).min(1),
+});
+export type VocabularyRomanUrduResponse = z.infer<typeof VocabularyRomanUrduResponseSchema>;
+
 /** General lexical meaning for a normalized Persian surface form (dictionary-level). */
 export const VocabularyDictionaryItemSchema = z.object({
   wordKey: z.string().trim().min(1),
   lemma: z.string().trim().min(1).max(100).nullable().optional(),
+  romanUrdu: RomanUrduSchema,
   enEquivalent: z.string().trim().min(1).max(120),
   definition: z.string().trim().min(1).max(300),
   pos: z.array(VocabPosSchema).min(1).max(4),
@@ -54,16 +74,17 @@ export const StoredPoemVocabularyBodySchema = z.object({
 export type StoredPoemVocabularyBody = z.infer<typeof StoredPoemVocabularyBodySchema>;
 
 export const VocabularyWordViewSchema = z.object({
-  wordKey: z.string(),
-  surface: z.string(),
+  wordKey: z.string().trim().min(1),
+  surface: z.string().trim().min(1),
   occurrences: z.number().int().positive(),
-  unitKeys: z.array(z.string()),
+  unitKeys: z.array(z.string().trim().min(1)),
   contextExcerpt: z.string().nullable(),
-  enEquivalent: z.string(),
-  definition: z.string(),
-  pos: z.array(VocabPosSchema),
-  lemma: z.string().nullable().optional(),
-  contextualMeaning: z.string().nullable().optional(),
+  romanUrdu: RomanUrduSchema,
+  enEquivalent: z.string().trim().min(1).max(120),
+  definition: z.string().trim().min(1).max(300),
+  pos: z.array(VocabPosSchema).min(1).max(4),
+  lemma: z.string().trim().min(1).max(100).nullable().optional(),
+  contextualMeaning: z.string().trim().min(1).max(300).nullable().optional(),
   isPoemSpecific: z.boolean(),
 });
 export type VocabularyWordView = z.infer<typeof VocabularyWordViewSchema>;

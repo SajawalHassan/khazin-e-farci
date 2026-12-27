@@ -104,7 +104,7 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
                     )}
                   </Link>
                 </p>
-                <Link href={poetHref(lang, excerpt.fullUrl)} className="hover:bg-black/10 px-4 py-4 rounded-md">
+                <Link href={poetHref(lang, excerpt.fullUrl)} className="excerpt-smth">
                   <h3 className="excerpt-title fa-title" dir="rtl" lang="fa">
                     {excerpt.titleFa}
                   </h3>

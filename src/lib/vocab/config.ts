@@ -4,10 +4,9 @@ import { sha256 } from "@/lib/translations/hash";
 export const VOCAB_LOCALE = "en" as const;
 export const VOCAB_PROVIDER = "gemini" as const;
 export const VOCAB_SCHEMA_VERSION = 1;
-export const VOCAB_EXTRACTION_VERSION = "khazin-vocab-extract-v2";
+export const VOCAB_EXTRACTION_VERSION = "khazin-vocab-extract-v3";
 export const VOCAB_NORMALIZATION_VERSION = "khazin-vocab-norm-v1";
-export const VOCAB_STOPWORDS_VERSION = "khazin-vocab-stop-v1";
-export const VOCAB_PROMPT_VERSION = "khazin-vocab-en-v1";
+export const VOCAB_PROMPT_VERSION = "khazin-vocab-en-v3";
 export const VOCAB_POS_VERSION = "khazin-vocab-pos-v1";
 
 function intEnv(name: string, fallback: number, min = 1): number {
@@ -36,18 +35,15 @@ export function getDictionaryMethodologyHash(): string {
   }));
 }
 
-/** Hash of the full per-poem vocabulary methodology, including extraction and stopword policy. */
+/** Hash of the full per-poem vocabulary methodology, including extraction and coverage policy. */
 export function getVocabularyMethodologyHash(): string {
   const cfg = getVocabularyConfig();
   return sha256(JSON.stringify({
     extraction: VOCAB_EXTRACTION_VERSION,
     normalization: VOCAB_NORMALIZATION_VERSION,
-    stopwords: VOCAB_STOPWORDS_VERSION,
     prompt: VOCAB_PROMPT_VERSION,
     schema: VOCAB_SCHEMA_VERSION,
     pos: VOCAB_POS_VERSION,
-    minTokenLength: cfg.minTokenLength,
-    includeStopwords: cfg.includeStopwords,
     contextualEnabled: cfg.contextualEnabled,
   }));
 }
@@ -59,8 +55,6 @@ export function getVocabularyConfig() {
     maxUnits: translation.maxUnits,
     maxChars: translation.maxChars,
     maxWordsPerPoem: intEnv("VOCAB_MAX_WORDS_PER_POEM", 400),
-    minTokenLength: intEnv("VOCAB_MIN_TOKEN_LENGTH", 2),
-    includeStopwords: boolEnv("VOCAB_INCLUDE_STOPWORDS", false),
     contextualEnabled: boolEnv("VOCAB_CONTEXTUAL_ENABLED", true),
     dictBatchSize: intEnv("VOCAB_DICT_BATCH_SIZE", 25),
     contextBatchSize: intEnv("VOCAB_CONTEXT_BATCH_SIZE", 40),

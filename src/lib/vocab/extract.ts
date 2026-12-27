@@ -3,11 +3,9 @@ import type { CanonicalPoem } from "@/lib/translations/units";
 import {
   VOCAB_EXTRACTION_VERSION,
   VOCAB_NORMALIZATION_VERSION,
-  VOCAB_STOPWORDS_VERSION,
   type getVocabularyConfig,
 } from "./config";
-import { tokenizePersianLine } from "./normalize";
-import { PERSIAN_STOPWORDS } from "./stopwords";
+import { segmentVocabularyLine } from "./policy";
 
 type VocabularyConfig = ReturnType<typeof getVocabularyConfig>;
 
@@ -31,24 +29,17 @@ export type ExtractedPoemVocabulary = {
 const MAX_CONTEXT_EXCERPT_CHARS = 240;
 
 /** Extract unique Persian words from canonical poem units, ordered by first appearance. */
-export function extractPoemVocabulary(
-  canonical: CanonicalPoem,
-  opts: {
-    includeStopwords?: boolean;
-    minTokenLength?: number;
-  } = {},
-): ExtractedPoemVocabulary {
-  const includeStopwords = opts.includeStopwords ?? false;
-  const minTokenLength = opts.minTokenLength ?? 2;
-
+export function extractPoemVocabulary(canonical: CanonicalPoem): ExtractedPoemVocabulary {
   const byKey = new Map<string, ExtractedVocabWord>();
 
   // Only canonical verse units: annotations (comments/separators) and the
-  // poem summary are intentionally excluded.
+  // poem summary are intentionally excluded. Every Persian-script token in
+  // the verse lines is eligible, including function words and single letters.
   for (const unit of canonical.units) {
     for (const line of unit.lines) {
-      for (const { wordKey, surface } of tokenizePersianLine(line, { minTokenLength })) {
-        if (!includeStopwords && PERSIAN_STOPWORDS.has(wordKey)) continue;
+      for (const segment of segmentVocabularyLine(line)) {
+        if (segment.type !== "word") continue;
+        const { wordKey, surface } = segment;
         const existing = byKey.get(wordKey);
         if (existing) {
           existing.occurrences += 1;
@@ -70,9 +61,6 @@ export function extractPoemVocabulary(
   const sourceHash = sha256(JSON.stringify({
     extraction: VOCAB_EXTRACTION_VERSION,
     normalization: VOCAB_NORMALIZATION_VERSION,
-    stopwords: VOCAB_STOPWORDS_VERSION,
-    includeStopwords,
-    minTokenLength,
     units: canonical.units.map((u) => ({ key: u.key, lines: u.lines })),
   }));
   return { words, sourceHash };

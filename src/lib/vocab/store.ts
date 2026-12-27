@@ -27,6 +27,7 @@ export type DictionaryRow = {
   wordKey: string;
   surfaceDisplay: string;
   lemma: string | null;
+  romanUrdu: string;
   enEquivalent: string;
   definition: string;
   pos: string[];
@@ -46,6 +47,7 @@ export type CompleteDictionaryInput = {
   wordKey: string;
   surfaceDisplay: string;
   lemma: string | null;
+  romanUrdu: string;
   enEquivalent: string;
   definition: string;
   pos: string[];
@@ -115,6 +117,7 @@ function mapDictionaryRow(row: typeof globalDictionary.$inferSelect): Dictionary
     wordKey: row.wordKey,
     surfaceDisplay: row.surfaceDisplay,
     lemma: row.lemma,
+    romanUrdu: row.romanUrdu,
     enEquivalent: row.enEquivalent,
     definition: row.definition,
     pos: row.pos,
@@ -369,6 +372,7 @@ export const pgVocabularyStore: VocabularyStore = {
         const values = {
           surfaceDisplay: e.surfaceDisplay,
           lemma: e.lemma,
+          romanUrdu: e.romanUrdu,
           enEquivalent: e.enEquivalent,
           definition: e.definition,
           pos: e.pos,

@@ -13,6 +13,7 @@ export const VOCABULARY_DICTIONARY_JSON_SCHEMA = {
         properties: {
           wordKey: { type: "string" },
           lemma: { type: "string" },
+          romanUrdu: { type: "string" },
           enEquivalent: { type: "string" },
           definition: { type: "string" },
           pos: {
@@ -20,7 +21,7 @@ export const VOCABULARY_DICTIONARY_JSON_SCHEMA = {
             items: { type: "string", enum: [...VOCAB_POS_VALUES] },
           },
         },
-        required: ["wordKey", "enEquivalent", "definition", "pos"],
+        required: ["wordKey", "romanUrdu", "enEquivalent", "definition", "pos"],
       },
     },
   },
@@ -69,6 +70,10 @@ export function buildDictionaryPrompt(
     "Rules:",
     "- Give the GENERAL lexical meaning of each word, independent of any single poem.",
     "- Do not include metaphorical, Sufi, or poem-specific interpretations here; those are handled separately.",
+    "- Cover every requested word, including function words (prepositions, conjunctions, pronouns, copulas, particles) and single-letter forms. Give each a concise grammatical or functional English equivalent and definition; never omit a word or leave a field empty.",
+    "- If a token is a letter name or abbreviation rather than an ordinary lexical word, give a concise literal English gloss for it.",
+    "- `romanUrdu`: readable Roman Urdu pronunciation of the Persian word using common Urdu-reader spellings without diacritics (for example, عشق -> ishq, چشم -> chashm, خوب -> khoob). Use ASCII Latin letters, spaces, hyphens or apostrophes only; do not translate the meaning.",
+    "- For single-letter forms give their spoken pronunciation or letter name as appropriate (for example, و -> o, ز -> ze).",
     "- `enEquivalent`: 1-4 concise English equivalents, comma-separated.",
     "- `definition`: one concise general English definition (under 30 words).",
     "- `pos`: array of one or more part-of-speech tags from this exact list: " + VOCAB_POS_VALUES.join(", ") + ".",
@@ -92,7 +97,7 @@ export function buildDictionaryPrompt(
       contextExcerpt: w.contextExcerpt,
     })), null, 2),
     "",
-    "Return JSON with `words`: an array of { wordKey, enEquivalent, definition, pos, lemma? } with one entry per input wordKey.",
+    "Return JSON with `words`: an array of { wordKey, romanUrdu, enEquivalent, definition, pos, lemma? } with one entry per input wordKey, including function words and single-letter tokens.",
   ].filter((part) => part !== "").join("\n");
 
   return { system, user, promptVersion: VOCAB_PROMPT_VERSION, posVersion: VOCAB_POS_VERSION };

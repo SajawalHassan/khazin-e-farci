@@ -50,10 +50,7 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
   const translationConfig = getTranslationConfig();
   const vocabConfig = getVocabularyConfig();
   const eligibility = checkEligibility(canonical, translationConfig);
-  const extractedVocab = extractPoemVocabulary(canonical, {
-    includeStopwords: vocabConfig.includeStopwords,
-    minTokenLength: vocabConfig.minTokenLength,
-  });
+  const extractedVocab = extractPoemVocabulary(canonical);
   const vocabWordKeys = extractedVocab.words.map((w) => w.wordKey);
   const vocabEligibility = checkVocabularyEligibility(canonical, extractedVocab.words, vocabConfig);
   const vocabMethodologyHash = getVocabularyMethodologyHash();

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildCanonicalPoem, type VerseRow } from "@/lib/translations/units";
 import { getVocabularyConfig } from "@/lib/vocab/config";
 import { checkVocabularyEligibility, extractPoemVocabulary } from "@/lib/vocab/extract";
+import { segmentVocabularyLine } from "@/lib/vocab/policy";
 
 const verses: VerseRow[] = [
   { vOrder: 1, position: "Right", coupletIndex: 0, textFa: "من سر نخورم که سر گران‌ست" },
@@ -22,11 +23,10 @@ describe("poem vocabulary extraction", () => {
     expect(sar).toMatchObject({ surface: "سر", occurrences: 2, unitKeys: ["0"] });
     expect(words.find((w) => w.wordKey === "نخورم")?.occurrences).toBe(3);
     expect(words.find((w) => w.wordKey === "نخورم")?.unitKeys).toEqual(["0", "1"]);
-    // Ordered by first appearance (after excluding stopwords)
-    expect(words[0].wordKey).toBe("سر");
-    // Stopwords excluded by default
-    expect(words.map((w) => w.wordKey)).not.toContain("که");
-    expect(words.map((w) => w.wordKey)).not.toContain("من");
+    // Ordered by first appearance, including function words
+    expect(words[0].wordKey).toBe("من");
+    expect(words.map((w) => w.wordKey)).toContain("که");
+    expect(words.find((w) => w.wordKey === "من")).toMatchObject({ occurrences: 2, unitKeys: ["0", "1"] });
     // Comment/annotation and Latin text excluded; summary excluded
     expect(words.map((w) => w.wordKey)).not.toContain("غزل");
     expect(words.map((w) => w.wordKey)).not.toContain("خلاصه");
@@ -49,11 +49,31 @@ describe("poem vocabulary extraction", () => {
     expect(words.map((w) => w.wordKey)).not.toContain("نتها");
   });
 
-  it("includes stopwords when configured", () => {
-    const canonical = buildCanonicalPoem(verses, null);
-    const { words } = extractPoemVocabulary(canonical, { includeStopwords: true });
-    expect(words.map((w) => w.wordKey)).toContain("من");
-    expect(words.map((w) => w.wordKey)).toContain("که");
+  it("includes function words and single-letter words by default", () => {
+    const canonical = buildCanonicalPoem([
+      { vOrder: 1, position: "Right", coupletIndex: 0, textFa: "و من به سر رفتم" },
+      { vOrder: 2, position: "Left", coupletIndex: 0, textFa: "از او که دل بردی" },
+    ], null);
+    const { words } = extractPoemVocabulary(canonical);
+    const keys = words.map((w) => w.wordKey);
+    for (const key of ["و", "من", "به", "سر", "از", "او", "که", "دل"]) {
+      expect(keys).toContain(key);
+    }
+    expect(words.find((w) => w.wordKey === "و")?.surface).toBe("و");
+  });
+
+  it("extracts exactly the word keys used for rendering every verse line", () => {
+    const canonical = buildCanonicalPoem(verses, "خلاصه نمونه");
+    const extracted = extractPoemVocabulary(canonical);
+    const renderedKeys = new Set<string>();
+    for (const unit of canonical.units) {
+      for (const line of unit.lines) {
+        for (const segment of segmentVocabularyLine(line)) {
+          if (segment.type === "word") renderedKeys.add(segment.wordKey);
+        }
+      }
+    }
+    expect(new Set(extracted.words.map((w) => w.wordKey))).toEqual(renderedKeys);
   });
 
   it("hashes verse content but not the poem summary", () => {

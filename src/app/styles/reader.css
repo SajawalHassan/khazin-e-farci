@@ -261,6 +261,12 @@
   text-wrap: pretty;
 }
 
+.vocab-unit {
+  /* Extend each word's hover target through the line-height around its gap. */
+  padding-block: 0.35em;
+  cursor: pointer;
+}
+
 .vocab-word {
   display: inline;
   margin: 0;
@@ -443,6 +449,14 @@
   font-weight: var(--display-weight, 500);
   line-height: 1.8;
   color: var(--ink);
+}
+
+.vocab-popover-roman {
+  font-family: var(--font-en), "Roboto", sans-serif;
+  font-size: 0.84rem;
+  font-style: italic;
+  line-height: 1.6;
+  color: var(--support);
 }
 
 .vocab-popover-en {

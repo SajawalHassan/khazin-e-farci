@@ -50,6 +50,7 @@ describe("Postgres vocabulary store", () => {
       wordKey,
       surfaceDisplay: wordKey,
       lemma: null,
+      romanUrdu: "lafz",
       enEquivalent: "test equivalent",
       definition: "A test lexical definition.",
       pos: ["noun"],
@@ -92,6 +93,7 @@ describe("Postgres vocabulary store", () => {
       wordKey,
       surfaceDisplay: wordKey,
       lemma: null,
+      romanUrdu: "lafz",
       enEquivalent: "test equivalent",
       definition: "A test lexical definition.",
       pos: ["noun"],
@@ -101,7 +103,7 @@ describe("Postgres vocabulary store", () => {
     })));
     const cached = await pgVocabularyStore.getDictionaryEntries(TEST_WORDS);
     expect(cached).toHaveLength(3);
-    expect(cached.every((r) => r.status === "ready" && r.isActive && r.methodologyHash === DICT_HASH)).toBe(true);
+    expect(cached.every((r) => r.status === "ready" && r.isActive && r.methodologyHash === DICT_HASH && r.romanUrdu === "lafz")).toBe(true);
     // Already-cached words are not re-claimed
     expect(await pgVocabularyStore.claimDictionaryEntries(words, DICT_HASH, 90000)).toEqual([]);
     // Methodology change triggers a refresh claim

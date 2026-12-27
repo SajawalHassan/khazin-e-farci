@@ -12,15 +12,17 @@ type Labels = {
 type ActiveWord = {
   key: string;
   trigger: HTMLElement;
+  openedBy: "hover" | "click" | "focus";
 };
 
 const POPOVER_ID = "vocab-popover";
 const VIEWPORT_MARGIN = 12;
 const TRIGGER_GAP = 10;
+const CLOSE_DELAY_MS = 120;
 
 /**
- * Listens for clicks on server-rendered `.vocab-word` buttons and shows the
- * generated vocabulary meaning in a fixed popup above the clicked word.
+ * Shows the generated vocabulary meaning in a fixed popup when a
+ * server-rendered `.vocab-word` button is hovered or focused.
  */
 export function VocabularyPopover({
   vocabulary,
@@ -36,41 +38,202 @@ export function VocabularyPopover({
   const [active, setActive] = useState<ActiveWord | null>(null);
   const activeRef = useRef<ActiveWord | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const suppressFocusOpenRef = useRef(false);
 
-  const openWord = useCallback((word: ActiveWord) => {
-    activeRef.current = word;
-    setActive(word);
+  const cancelScheduledClose = useCallback(() => {
+    if (closeTimerRef.current === null) return;
+    window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
   }, []);
 
-  const close = useCallback((restoreFocus = false) => {
-    const current = activeRef.current;
-    activeRef.current = null;
-    setActive(null);
-    if (restoreFocus && current) current.trigger.focus();
-  }, []);
-
-  useEffect(() => {
-    function handleClick(event: MouseEvent) {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      const trigger = target.closest<HTMLElement>("[data-vocab-key]");
-      if (!trigger) {
-        if (popoverRef.current?.contains(target)) return;
-        close();
+  const openWord = useCallback(
+    (word: ActiveWord) => {
+      cancelScheduledClose();
+      const current = activeRef.current;
+      if (current?.key === word.key && current.trigger === word.trigger) {
+        if (current.openedBy === word.openedBy) return;
+        activeRef.current = word;
+        setActive(word);
         return;
       }
+      activeRef.current = word;
+      setActive(word);
+    },
+    [cancelScheduledClose],
+  );
+
+  const close = useCallback(
+    (restoreFocus = false) => {
+      cancelScheduledClose();
+      const current = activeRef.current;
+      activeRef.current = null;
+      setActive(null);
+      if (restoreFocus && current) {
+        suppressFocusOpenRef.current = true;
+        current.trigger.focus();
+        suppressFocusOpenRef.current = false;
+      }
+    },
+    [cancelScheduledClose],
+  );
+
+  const scheduleClose = useCallback(() => {
+    cancelScheduledClose();
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      close();
+    }, CLOSE_DELAY_MS);
+  }, [cancelScheduledClose, close]);
+
+  useEffect(() => {
+    let pointerDownInsidePopover = false;
+
+    function triggerFrom(target: EventTarget | null): HTMLElement | null {
+      if (!(target instanceof Element)) return null;
+      const unit = target.closest<HTMLElement>("[data-vocab-unit]");
+      const trigger =
+        unit?.querySelector<HTMLElement>("[data-vocab-key]") ??
+        target.closest<HTMLElement>("[data-vocab-key]");
+      const key = trigger?.dataset.vocabKey;
+      return trigger && key && wordsByKey.has(key) ? trigger : null;
+    }
+
+    function openTrigger(
+      trigger: HTMLElement,
+      openedBy: ActiveWord["openedBy"],
+    ) {
       const key = trigger.dataset.vocabKey;
-      if (!key || !wordsByKey.has(key)) return;
-      if (activeRef.current?.trigger === trigger) {
-        close();
+      if (key) openWord({ key, trigger, openedBy });
+    }
+
+    function handlePointerOver(event: PointerEvent) {
+      if (event.pointerType === "touch") return;
+      const target = event.target;
+      if (target instanceof Node && popoverRef.current?.contains(target)) {
+        cancelScheduledClose();
+        return;
+      }
+      if (activeRef.current?.openedBy === "click") {
+        cancelScheduledClose();
+        return;
+      }
+      const trigger = triggerFrom(target);
+      if (!trigger) return;
+      openTrigger(trigger, "hover");
+    }
+
+    function handlePointerOut(event: PointerEvent) {
+      if (event.pointerType === "touch") return;
+      const target = event.target;
+      const leavingTrigger =
+        target instanceof Element &&
+        (target.closest("[data-vocab-key]") !== null ||
+          target.closest("[data-vocab-unit]") !== null);
+      const leavingPopover = target instanceof Node && popoverRef.current?.contains(target);
+      if (!leavingTrigger && !leavingPopover) return;
+      if (activeRef.current?.openedBy === "click") return;
+      const next = event.relatedTarget;
+      if (next instanceof Node) {
+        if (popoverRef.current?.contains(next)) return;
+        if (triggerFrom(next)) return;
+      }
+      scheduleClose();
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      pointerDownInsidePopover =
+        target instanceof Node && popoverRef.current?.contains(target) === true;
+      if (!pointerDownInsidePopover) return;
+      const current = activeRef.current;
+      if (!current) return;
+      if (current.openedBy !== "click") {
+        openWord({ ...current, openedBy: "click" });
       } else {
-        openWord({ key, trigger });
+        cancelScheduledClose();
       }
     }
 
+    function handlePointerCancel() {
+      pointerDownInsidePopover = false;
+    }
+
+    function handleClick(event: MouseEvent) {
+      const startedInsidePopover = pointerDownInsidePopover;
+      pointerDownInsidePopover = false;
+      if (startedInsidePopover) {
+        const current = activeRef.current;
+        if (current && current.openedBy !== "click") {
+          openWord({ ...current, openedBy: "click" });
+        } else {
+          cancelScheduledClose();
+        }
+        return;
+      }
+      const target = event.target;
+      if (target instanceof Node && popoverRef.current?.contains(target)) {
+        const current = activeRef.current;
+        if (current && current.openedBy !== "click") {
+          openWord({ ...current, openedBy: "click" });
+        }
+        return;
+      }
+      if (!(target instanceof Element)) return;
+      const trigger = triggerFrom(target);
+      if (!trigger) {
+        close();
+        return;
+      }
+      const current = activeRef.current;
+      if (current?.trigger === trigger) {
+        if (current.openedBy === "hover") {
+          openTrigger(trigger, "click");
+        } else {
+          close();
+        }
+        return;
+      }
+      openTrigger(trigger, "click");
+    }
+
+    function handleFocusIn(event: FocusEvent) {
+      if (suppressFocusOpenRef.current) return;
+      const target = event.target;
+      const trigger = triggerFrom(target);
+      if (trigger) {
+        if (trigger.matches(":focus-visible")) openTrigger(trigger, "focus");
+        return;
+      }
+      if (target instanceof Node && popoverRef.current?.contains(target)) return;
+      close();
+    }
+
+    function handleFocusOut(event: FocusEvent) {
+      const next = event.relatedTarget;
+      if (next instanceof Node && (triggerFrom(next) || popoverRef.current?.contains(next))) return;
+      if (activeRef.current?.openedBy === "click") return;
+      if (activeRef.current) close();
+    }
+
+    document.addEventListener("pointerover", handlePointerOver);
+    document.addEventListener("pointerout", handlePointerOut);
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("pointercancel", handlePointerCancel);
     document.addEventListener("click", handleClick);
-    return () => document.removeEventListener("click", handleClick);
-  }, [close, openWord, wordsByKey]);
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
+    return () => {
+      document.removeEventListener("pointerover", handlePointerOver);
+      document.removeEventListener("pointerout", handlePointerOut);
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("pointercancel", handlePointerCancel);
+      document.removeEventListener("click", handleClick);
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
+      cancelScheduledClose();
+    };
+  }, [cancelScheduledClose, close, openWord, scheduleClose, wordsByKey]);
 
   useEffect(() => {
     if (!active) return;
@@ -84,27 +247,18 @@ export function VocabularyPopover({
       close(true);
     }
 
-    function handleFocusIn(event: FocusEvent) {
-      if (event.target === trigger) return;
-      const next = event.target;
-      if (next instanceof Node && popoverRef.current?.contains(next)) return;
-      close();
-    }
-
     function handleViewportChange() {
       const triggerRect = trigger.getBoundingClientRect();
       if (triggerRect.bottom < 0 || triggerRect.top > window.innerHeight) close();
     }
 
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("focusin", handleFocusIn);
     window.addEventListener("resize", handleViewportChange);
     window.addEventListener("scroll", handleViewportChange, true);
     return () => {
       trigger.setAttribute("aria-expanded", "false");
       trigger.removeAttribute("aria-controls");
       document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("focusin", handleFocusIn);
       window.removeEventListener("resize", handleViewportChange);
       window.removeEventListener("scroll", handleViewportChange, true);
     };
@@ -157,7 +311,8 @@ export function VocabularyPopover({
       id={POPOVER_ID}
       className="vocab-popover"
       role="dialog"
-      aria-label={`${word.surface} — ${word.enEquivalent}`}
+      tabIndex={-1}
+      aria-label={`${word.surface} (${word.romanUrdu}) — ${word.enEquivalent}`}
       dir="ltr"
       lang="en"
       style={{ top: 0, left: 0, visibility: "hidden" }}
@@ -166,6 +321,7 @@ export function VocabularyPopover({
         <span className="vocab-popover-surface" dir="rtl" lang="fa">
           {word.surface}
         </span>
+        <span className="vocab-popover-roman" lang="ur-Latn">{word.romanUrdu}</span>
         <span className="vocab-popover-en">{word.enEquivalent}</span>
       </div>
       <span className="vocab-popover-pos">

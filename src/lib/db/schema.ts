@@ -299,6 +299,7 @@ export const globalDictionary = pgTable(
     wordKey: text("word_key").primaryKey(),
     surfaceDisplay: text("surface_display").notNull(),
     lemma: text("lemma"),
+    romanUrdu: text("roman_urdu").notNull().default(""),
     enEquivalent: text("en_equivalent").notNull(),
     definition: text("definition").notNull(),
     pos: text("pos").array().notNull(),

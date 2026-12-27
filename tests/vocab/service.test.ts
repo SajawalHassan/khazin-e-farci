@@ -123,6 +123,7 @@ function makeStore(opts: { rateLimit?: number } = {}) {
           wordKey: w.wordKey,
           surfaceDisplay: w.surface,
           lemma: null,
+          romanUrdu: "",
           enEquivalent: "",
           definition: "",
           pos: [],
@@ -148,6 +149,7 @@ function makeStore(opts: { rateLimit?: number } = {}) {
           wordKey: e.wordKey,
           surfaceDisplay: e.surfaceDisplay,
           lemma: e.lemma,
+          romanUrdu: e.romanUrdu,
           enEquivalent: e.enEquivalent,
           definition: e.definition,
           pos: e.pos,
@@ -189,6 +191,7 @@ function makeStore(opts: { rateLimit?: number } = {}) {
         occurrences: w.occurrences,
         unitKeys: w.unitKeys,
         contextExcerpt: w.contextExcerpt,
+        romanUrdu: d.romanUrdu,
         enEquivalent: d.enEquivalent,
         definition: d.definition,
         pos: d.pos as VocabularyWordView["pos"],
@@ -215,6 +218,7 @@ function makeGenerate() {
         response: {
           words: words.map(({ wordKey }, i) => ({
             wordKey,
+            romanUrdu: wordKey === "سر" ? "sar" : "lafz",
             enEquivalent: wordKey === "سر" ? "head" : `meaning ${i + 1}`,
             definition: `General lexical definition ${i + 1}.`,
             pos: ["noun"],
@@ -266,6 +270,7 @@ describe("poem vocabulary service", () => {
     expect(sar).toMatchObject({
       surface: "سر",
       occurrences: 2,
+      romanUrdu: "sar",
       enEquivalent: "head",
       contextualMeaning: "the beloved's head",
       isPoemSpecific: true,
@@ -279,6 +284,55 @@ describe("poem vocabulary service", () => {
     expect(second.body.newWordsGenerated).toBe(0);
     expect(second.body.dictionaryHits).toBe(first.body.words?.length);
     expect(generate.mock.calls.map(([input]) => input.kind)).toEqual(["dictionary", "contextual"]);
+  });
+
+  it("gives function words and single-letter words non-empty general meanings", async () => {
+    const { store, loadViews } = makeStore();
+    const { generate } = makeGenerate();
+    const verses = [
+      { vOrder: 1, position: "Right", coupletIndex: 0, textFa: "و من به سر رفتم" },
+      { vOrder: 2, position: "Left", coupletIndex: 0, textFa: "از او که دل بردی" },
+    ];
+    queries.getPoemVerses.mockResolvedValue(verses);
+
+    const res = await generatePoemVocabulary(2625, { ip: "1.2.3.4", store, generate, loadViews });
+    expect(res.status).toBe(200);
+    const words = res.body.words ?? [];
+    for (const key of ["و", "من", "به", "سر", "از", "او", "که", "دل"]) {
+      const word = words.find((w) => w.wordKey === key);
+      expect(word, `missing vocabulary view for ${key}`).toBeDefined();
+      expect(word?.romanUrdu.trim()).not.toBe("");
+      expect(word?.enEquivalent.trim()).not.toBe("");
+      expect(word?.definition.trim()).not.toBe("");
+      expect(word?.pos.length).toBeGreaterThan(0);
+    }
+    const expected = extractPoemVocabulary(buildCanonicalPoem(verses, null));
+    expect(words.map((w) => w.wordKey)).toEqual(expected.words.map((w) => w.wordKey));
+  });
+
+  it("does not mark vocabulary ready when a generated dictionary entry is omitted", async () => {
+    const { store, loadViews, poemRows } = makeStore();
+    const generate = vi.fn(async (input: VocabGenerateInput) => {
+      if (input.kind !== "dictionary") return { model: "m", response: { words: [] } };
+      const words = JSON.parse(input.user.slice(input.user.indexOf("["), input.user.lastIndexOf("]") + 1)) as Array<{ wordKey: string }>;
+      return {
+        model: "m",
+        response: {
+          words: words.slice(1).map(({ wordKey }, i) => ({
+            wordKey,
+            romanUrdu: "lafz",
+            enEquivalent: `equivalent ${i + 1}`,
+            definition: `Definition ${i + 1}.`,
+            pos: ["noun"],
+          })),
+        },
+      };
+    });
+
+    const res = await generatePoemVocabulary(2625, { ip: "1.2.3.4", store, generate, loadViews });
+    expect(res.status).toBe(502);
+    expect(poemRows.get(2625)?.status).toBe("failed");
+    expect(poemRows.get(2625)?.isActive).toBe(false);
   });
 
   it("reuses the global dictionary for a second poem with zero new dictionary calls", async () => {
@@ -396,6 +450,7 @@ describe("poem vocabulary service", () => {
         wordKey: "سر",
         surfaceDisplay: "سر",
         lemma: null,
+        romanUrdu: "sar",
         enEquivalent: "head",
         definition: "Top of the body.",
         pos: ["noun"],
@@ -427,6 +482,7 @@ describe("poem vocabulary service", () => {
           response: {
             words: words.map(({ wordKey }, i) => ({
               wordKey,
+              romanUrdu: "lafz",
               enEquivalent: `equivalent ${i + 1}`,
               definition: `Lexical definition ${i + 1}.`,
               pos: ["noun"],
@@ -453,7 +509,6 @@ describe("poem vocabulary service", () => {
     expect(first.status).toBe(502);
     const expectedWordCount = extractPoemVocabulary(
       buildCanonicalPoem(sampleVerses, "خلاصهٔ گنجور"),
-      { includeStopwords: cfg.includeStopwords, minTokenLength: cfg.minTokenLength },
     ).words.length;
     const saved = wordsByPoem.get(2625) ?? [];
     expect(saved.length).toBeGreaterThan(0);
@@ -481,6 +536,7 @@ describe("poem vocabulary service", () => {
           response: {
             words: words.map(({ wordKey }, i) => ({
               wordKey,
+              romanUrdu: "lafz",
               enEquivalent: `eq ${i}`,
               definition: `Lexical definition ${i}.`,
               pos: ["noun"],

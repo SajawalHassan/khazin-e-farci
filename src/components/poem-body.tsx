@@ -2,7 +2,7 @@ import type { Locale } from "@/lib/i18n";
 import { localizeDigits } from "@/lib/display";
 import type { StoredTranslationBody } from "@/lib/translations/schema";
 import type { CanonicalPoem } from "@/lib/translations/units";
-import { segmentPersianLine } from "@/lib/vocab/normalize";
+import { groupVocabularyLine } from "@/lib/vocab/render";
 import type { VocabularyWordView } from "@/lib/vocab/schema";
 
 type Props = {
@@ -15,20 +15,26 @@ type Props = {
 
 function renderLine(line: string, vocabKeys: Set<string> | null) {
   if (!vocabKeys) return line;
-  return segmentPersianLine(line).map((segment, index) => {
-    if (segment.type === "text") return segment.text;
-    if (!vocabKeys.has(segment.wordKey)) return segment.text;
+  return groupVocabularyLine(line, vocabKeys).map((group, index) => {
+    if (group.type === "text") return group.text;
     return (
-      <button
-        key={`${segment.wordKey}-${index}`}
-        type="button"
-        className="vocab-word"
-        data-vocab-key={segment.wordKey}
-        aria-haspopup="dialog"
-        aria-expanded="false"
+      <span
+        key={`${group.wordKey}-${index}`}
+        className="vocab-unit"
+        data-vocab-unit={group.wordKey}
       >
-        {segment.text}
-      </button>
+        {group.prefix}
+        <button
+          type="button"
+          className="vocab-word"
+          data-vocab-key={group.wordKey}
+          aria-haspopup="dialog"
+          aria-expanded="false"
+        >
+          {group.text}
+        </button>
+        {group.suffix}
+      </span>
     );
   });
 }

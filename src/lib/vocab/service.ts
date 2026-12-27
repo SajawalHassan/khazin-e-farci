@@ -130,10 +130,7 @@ export async function generatePoemVocabulary(
 
   const verses = await getPoemVerses(poemId);
   const canonical = buildCanonicalPoem(verses, poemRow.poemSummaryFa);
-  const extracted = extractPoemVocabulary(canonical, {
-    includeStopwords: config.includeStopwords,
-    minTokenLength: config.minTokenLength,
-  });
+  const extracted = extractPoemVocabulary(canonical);
   const eligibility = checkVocabularyEligibility(canonical, extracted.words, config);
   if (!eligibility.eligible) {
     return { status: 422, body: { status: "failed", error: eligibility.reason, retryable: false } };
@@ -248,6 +245,7 @@ export async function generatePoemVocabulary(
               wordKey: e.wordKey,
               surfaceDisplay: e.surfaceDisplay,
               lemma: e.lemma,
+              romanUrdu: e.romanUrdu,
               enEquivalent: e.enEquivalent,
               definition: e.definition,
               pos: e.pos,
@@ -346,6 +344,29 @@ export async function generatePoemVocabulary(
       }
     }
 
+    const views = extracted.words.map((w) => {
+      const entry = entries.get(w.wordKey);
+      if (!entry) throw new TranslationGenerationError("dictionary_incomplete", "Missing general dictionary entry");
+      const ctx = contextualByKey.get(w.wordKey);
+      return VocabularyWordViewSchema.parse({
+        wordKey: w.wordKey,
+        surface: w.surface,
+        occurrences: w.occurrences,
+        unitKeys: w.unitKeys,
+        contextExcerpt: w.contextExcerpt,
+        romanUrdu: entry.romanUrdu,
+        enEquivalent: entry.enEquivalent,
+        definition: entry.definition,
+        pos: entry.pos,
+        lemma: entry.lemma,
+        contextualMeaning: ctx?.contextualMeaning ?? null,
+        isPoemSpecific: ctx?.isPoemSpecific ?? false,
+      });
+    });
+    if (views.length !== wordKeys.length || views.some((v, i) => v.wordKey !== wordKeys[i])) {
+      throw new TranslationGenerationError("dictionary_incomplete", "Vocabulary views do not cover all words");
+    }
+
     const body = {
       schemaVersion: VOCAB_SCHEMA_VERSION,
       methodologyHash,
@@ -372,24 +393,6 @@ export async function generatePoemVocabulary(
       model: model ?? "dictionary_cache",
     });
 
-    const views = extracted.words.map((w) => {
-      const entry = entries.get(w.wordKey);
-      if (!entry) throw new TranslationGenerationError("dictionary_incomplete", "Missing general dictionary entry");
-      const ctx = contextualByKey.get(w.wordKey);
-      return VocabularyWordViewSchema.parse({
-        wordKey: w.wordKey,
-        surface: w.surface,
-        occurrences: w.occurrences,
-        unitKeys: w.unitKeys,
-        contextExcerpt: w.contextExcerpt,
-        enEquivalent: entry.enEquivalent,
-        definition: entry.definition,
-        pos: entry.pos,
-        lemma: entry.lemma,
-        contextualMeaning: ctx?.contextualMeaning ?? null,
-        isPoemSpecific: ctx?.isPoemSpecific ?? false,
-      });
-    });
     return readyResponse(views, model, wordKeys.length - newWordsGenerated, newWordsGenerated);
   } catch (err) {
     const code = err instanceof TranslationGenerationError ? err.code : "generation_failed";
@@ -402,11 +405,10 @@ export async function generatePoemVocabulary(
 
 export async function getVocabularyStatus(
   poemId: number,
-  opts: { store?: VocabularyStore; loadViews?: typeof getPoemVocabularyViews; config?: ReturnType<typeof getVocabularyConfig> } = {},
+  opts: { store?: VocabularyStore; loadViews?: typeof getPoemVocabularyViews } = {},
 ): Promise<ServiceResult> {
   const store = opts.store ?? pgVocabularyStore;
   const loadViews = opts.loadViews ?? getPoemVocabularyViews;
-  const config = opts.config ?? getVocabularyConfig();
   const methodologyHash = getVocabularyMethodologyHash();
   const row = await store.get(poemId, VOCAB_LOCALE);
   if (!row) {
@@ -420,10 +422,7 @@ export async function getVocabularyStatus(
     if (poemRow) {
       const verses = await getPoemVerses(poemId);
       const canonical = buildCanonicalPoem(verses, poemRow.poemSummaryFa);
-      const extracted = extractPoemVocabulary(canonical, {
-        includeStopwords: config.includeStopwords,
-        minTokenLength: config.minTokenLength,
-      });
+      const extracted = extractPoemVocabulary(canonical);
       const wordKeys = extracted.words.map((w) => w.wordKey);
       if (displayablePoemVocabulary(row, wordKeys, extracted.sourceHash, methodologyHash)) {
         const views = await loadViews(poemId, wordKeys);

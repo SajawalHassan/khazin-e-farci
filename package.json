@@ -14,7 +14,8 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "import:ganjoor": "tsx scripts/import-ganjoor.ts",
-    "index:search": "tsx scripts/index-typesense.ts"
+    "index:search": "tsx scripts/index-typesense.ts",
+    "vocab:backfill-roman-urdu": "tsx scripts/backfill-vocab-roman-urdu.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
