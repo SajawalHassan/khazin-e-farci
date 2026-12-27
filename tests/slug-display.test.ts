@@ -14,7 +14,6 @@ describe("English slug display names", () => {
     const ghazaliat = { titleFa: "غزلیات", slug: "ghazal", fullUrl: "/hafez/ghazal" };
     expect(categoryDisplayName(ghazaliat, "en")).toBe("Ghazal");
     expect(categoryDisplayName(ghazaliat, "fa")).toBe("غزلیات");
-    expect(categoryDisplayName(ghazaliat, "ur")).toBe("غزلیات");
   });
 
   it("derives from fullUrl when slug is absent", () => {

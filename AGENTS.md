@@ -19,7 +19,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 # Khazin-e-Farci — Agent Guide
 
 ## What this is
-Non-commercial Persian-poetry reader (Ganjoor-inspired, own branding). Data source: local pinned clone of `ganjoor/ganjoor-data` (CC BY-NC-SA 4.0). No ganjoor.net scraping. Original Persian is canonical; English/Urdu are UI locales; only `/en` offers on-demand machine generation.
+Non-commercial Persian-poetry reader (Ganjoor-inspired, own branding). Data source: local pinned clone of `ganjoor/ganjoor-data` (CC BY-NC-SA 4.0). No ganjoor.net scraping. Original Persian is canonical; Persian and English are UI locales; only `/en` offers on-demand machine generation.
 
 ## Stack / commands
 - Next.js 16 App Router (TS, React 19), Tailwind 4, Drizzle ORM + `postgres`, Typesense (optional), Zod 4, Vitest, ESLint.
@@ -27,7 +27,7 @@ Non-commercial Persian-poetry reader (Ganjoor-inspired, own branding). Data sour
 - Env: see `env.example`. `DATABASE_URL` required for DB-backed features; `GEMINI_API_KEY` required for generation; Typesense/Search vars optional (search falls back to Postgres).
 
 ## Architecture (how it fits)
-- `src/app/[lang]/...`: localized routes (`fa|ur|en`; `/` -> `/fa` via `src/proxy.ts`). Layout sets `lang/dir/font` (`rtl` fa/ur + Nastaliq for ur, `ltr` en). Pages are server components; heavy reads are behind `Suspense` and `connection()`.
+- `src/app/[lang]/...`: localized routes (`fa|en`; `/` -> `/fa` via `src/proxy.ts`). Layout sets `lang/dir/font` (`rtl` fa, `ltr` en). Pages are server components; heavy reads are behind `Suspense` and `connection()`.
 - Route map: home (`page.tsx`), poets list, poet (`poets/[slug]`), category/poem (`poets/[slug]/[...path]` resolves poem first, else category), century, search. `src/lib/routes.ts` maps upstream Ganjoor `fullUrl` (`/hafez/...`) to app route (`/{lang}/poets/hafez/...`).
 - `src/lib/db/schema.ts`: canonical tables (`poets`, `categories`, `poems`, `poem_sections`, `verses`, `poet_centuries`, `ingest_snapshots`, `source_credits`) + generated-cache tables (`poet_translations`, `poem_translations`, `vocabulary_dictionary`, `vocabulary_word_progress`, `poem_vocabulary`, `translation_rate_limits`). `source_hash`/methodology hashes key cache validity.
 - `src/lib/db/queries.ts`: all read queries (Drizzle/sql). Search fallback lives here (`searchPoems` ILIKE over title/verses/summary). `connection()` is called before DB reads.
@@ -36,7 +36,7 @@ Non-commercial Persian-poetry reader (Ganjoor-inspired, own branding). Data sour
 - `src/lib/translations/*`: on-demand poem translation + poet description (English only). Flow: canonicalize units (`units.ts`) -> eligibility/caps -> cache check (`store`/`poet-store`) -> DB-backed rate limit + lease claim (single-flight) -> Gemini fallback chain (`gemini.ts`, `models.ts`, `model-health.ts`) -> strict Zod/validation (`schema.ts`, `validate.ts`) -> persist. Prompt/hash/config separated. `http.ts`/route handlers (`src/app/api/translations/{poem,poet}/route.ts`) return JSON status (`ready|pending|failed`); client button polls.
 - `src/lib/vocab/*`: on-demand poem vocabulary (English). Extract/normalize Persian tokens (`extract.ts`, `normalize.ts`, `stopwords.ts`) -> dictionary cache + per-poem contextual meanings -> store/rate-limit/lease like translations. Route: `src/app/api/vocabulary/poem/route.ts`.
 - `src/components/*`: small UI; `generate-translation.tsx` is the client controller for poem translation+vocab generation/polling/retry states; server pages decide eligibility and pass displayable cached data.
-- `src/lib/i18n.ts`: locale/type/dir/font helpers + UI string dict (V1 UI strings mostly English; routes exist for fa/ur/en). `text.ts`/`poet-display.ts` handle display/century/slug formatting.
+- `src/lib/i18n.ts`: locale/type/dir/font helpers + UI string dict (V1 UI strings mostly English; routes exist for fa/en). `text.ts`/`poet-display.ts` handle display/century/slug formatting.
 
 ## Change rules (strict)
 - Make the smallest correct change. Do not rewrite working files/modules just to "clean up" unrelated code.

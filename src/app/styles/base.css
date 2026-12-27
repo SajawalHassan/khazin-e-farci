@@ -116,16 +116,6 @@ button {
   line-height: var(--body-leading);
 }
 
-.locale-ur {
-  --font-display: var(--font-urdu-display), "Noto Nastaliq Urdu", serif;
-  --font-body: var(--font-urdu-body), "Noto Naskh Arabic", serif;
-  --display-leading: 1.95;
-  --display-weight: 400;
-  --body-leading: 2;
-  font-family: var(--font-body);
-  line-height: var(--body-leading);
-}
-
 .locale-en {
   --font-display: var(--font-en), "Roboto", sans-serif;
   --font-body: var(--font-en), "Roboto", sans-serif;
@@ -187,8 +177,7 @@ ol {
   color: var(--muted);
 }
 
-.locale-fa .micro-note,
-.locale-ur .micro-note {
+.locale-fa .micro-note {
   font-size: 0.86rem;
   line-height: 1.9;
 }

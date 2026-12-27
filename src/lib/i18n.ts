@@ -1,8 +1,7 @@
 import { en, type MessageKey } from "./messages/en";
 import { fa } from "./messages/fa";
-import { ur } from "./messages/ur";
 
-export const LOCALES = ["fa", "ur", "en"] as const;
+export const LOCALES = ["fa", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "fa";
@@ -23,8 +22,6 @@ export function localeName(locale: Locale): string {
   switch (locale) {
     case "fa":
       return "فارسی";
-    case "ur":
-      return "اردو";
     case "en":
       return "English";
   }
@@ -40,7 +37,7 @@ export function brandColophon(locale: Locale): string {
   return locale === "en" ? "خزینۀ فارسی" : "Khazin-e-Farci";
 }
 
-export const ui: Record<Locale, Record<MessageKey, string>> = { en, fa, ur };
+export const ui: Record<Locale, Record<MessageKey, string>> = { en, fa };
 
 export function t(locale: Locale, key: MessageKey): string {
   return ui[locale][key] ?? ui.en[key];

@@ -39,12 +39,6 @@
   max-width: 18ch;
 }
 
-.locale-ur .hero-title {
-  font-size: clamp(2rem, 4.1vw, 3.15rem);
-  line-height: 1.9;
-  max-width: 20ch;
-}
-
 .hero-intro {
   margin-top: 1.25rem;
   max-width: 35rem;
@@ -84,11 +78,6 @@
   font-variant-numeric: lining-nums;
 }
 
-.locale-ur .archive-stat dd {
-  line-height: 1.7;
-  font-family: var(--font-urdu-body), "Noto Naskh Arabic", serif;
-}
-
 .archive-stat dt {
   font-family: var(--font-body);
   font-size: 0.68rem;
@@ -96,8 +85,7 @@
   color: var(--muted);
 }
 
-.locale-fa .archive-stat dt,
-.locale-ur .archive-stat dt {
+.locale-fa .archive-stat dt {
   font-size: 0.8rem;
 }
 
@@ -231,17 +219,8 @@
   line-height: 1.5;
 }
 
-.locale-ur .section-title {
-  font-size: clamp(1.45rem, 2.5vw, 1.9rem);
-  line-height: 1.9;
-}
-
 .section-title.small {
   font-size: 1.4rem;
-}
-
-.locale-ur .section-title.small {
-  font-size: 1.55rem;
 }
 
 .section-more {
@@ -321,8 +300,7 @@
   }
 }
 
-.locale-fa .excerpt-poet,
-.locale-ur .excerpt-poet {
+.locale-fa .excerpt-poet {
   font-size: 0.86rem;
 }
 
@@ -421,12 +399,6 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.locale-ur .ledger-link {
-  font-size: clamp(1.25rem, 1.9vw, 1.55rem);
-  font-weight: var(--display-weight, 500);
-  line-height: 1.9;
-}
-
 .ledger-link:hover {
   color: var(--accent-bright);
 }
@@ -495,11 +467,6 @@
   font-weight: var(--display-weight, 500);
   line-height: 1.5;
   transition: color var(--dur-fast) var(--ease);
-}
-
-.locale-ur .century-name {
-  font-size: 1.15rem;
-  line-height: 1.9;
 }
 
 .century-row:hover .century-name {
@@ -624,11 +591,6 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.locale-ur .directory-name {
-  font-size: 1.08rem;
-  line-height: 1.9;
-}
-
 .locale-en .directory-name {
   font-size: 1.22rem;
 }
@@ -678,8 +640,7 @@
   color: var(--muted);
 }
 
-.locale-fa .directory-places,
-.locale-ur .directory-places {
+.locale-fa .directory-places {
   font-size: 0.78rem;
   line-height: 1.8;
 }
@@ -796,11 +757,6 @@
   line-height: 1.55;
 }
 
-.locale-ur .results-count {
-  font-size: 1.2rem;
-  line-height: 1.9;
-}
-
 .search-results-list {
   list-style: none;
   margin: 0;
@@ -903,11 +859,6 @@
   transition: color var(--dur-fast) var(--ease);
 }
 
-.locale-ur .century-poet-name {
-  font-size: 1.2rem;
-  line-height: 1.9;
-}
-
 .century-poet-link:hover .century-poet-name {
   color: var(--accent-bright);
 }
@@ -971,11 +922,6 @@
   line-height: 1.45;
 }
 
-.locale-ur .poet-name {
-  font-size: clamp(2rem, 4.2vw, 3.15rem);
-  line-height: 1.85;
-}
-
 .poet-name-fa {
   font-family: var(--font-vazirmatn), "Vazirmatn", sans-serif;
   font-size: 1.55rem;
@@ -1026,8 +972,7 @@
   color: var(--muted);
 }
 
-.locale-fa .life-row dt,
-.locale-ur .life-row dt {
+.locale-fa .life-row dt {
   font-size: 0.8rem;
 }
 

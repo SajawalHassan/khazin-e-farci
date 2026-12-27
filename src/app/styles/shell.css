@@ -43,12 +43,6 @@
   color: var(--ink);
 }
 
-.locale-ur .brand-name {
-  font-family: var(--font-display);
-  font-size: 1.45rem;
-  line-height: 1.9;
-}
-
 .site-header-tools {
   display: flex;
   align-items: center;
@@ -78,11 +72,6 @@
   font-size: 0.94rem;
 }
 
-.locale-ur .site-nav-link {
-  font-size: 0.98rem;
-  line-height: 1.9;
-}
-
 .site-nav-link:hover {
   color: var(--accent-bright);
 }
@@ -110,10 +99,6 @@
   line-height: 1.7;
   color: var(--muted);
   transition: color var(--dur-fast) var(--ease);
-}
-
-.lang-link.locale-ur {
-  line-height: 1.9;
 }
 
 .lang-link:hover {
@@ -160,14 +145,12 @@
   line-height: 1.8;
 }
 
-.locale-fa .footer-attribution,
-.locale-ur .footer-attribution {
+.locale-fa .footer-attribution {
   font-size: 0.92rem;
   line-height: 1.95;
 }
 
-.locale-fa .footer-meta,
-.locale-ur .footer-meta {
+.locale-fa .footer-meta {
   font-size: 0.86rem;
   line-height: 1.9;
 }
@@ -268,11 +251,6 @@
 
 .locale-fa .action-button {
   font-size: 0.9rem;
-}
-
-.locale-ur .action-button {
-  font-size: 0.94rem;
-  line-height: 1.9;
 }
 
 .action-button:hover:not(:disabled) {
@@ -379,11 +357,6 @@
   line-height: 1.45;
 }
 
-.locale-ur .page-title {
-  font-size: clamp(2.1rem, 4.2vw, 3rem);
-  line-height: 1.85;
-}
-
 /* ---------- Loading & error leaves ---------- */
 
 .route-loading {
@@ -431,11 +404,6 @@
 
 .not-found-title {
   font-size: clamp(2.2rem, 5vw, 3.3rem);
-}
-
-.locale-ur .not-found-title {
-  font-size: clamp(1.9rem, 4vw, 2.6rem);
-  line-height: 1.85;
 }
 
 .not-found-body {
@@ -486,10 +454,6 @@
     white-space: nowrap;
   }
 
-  .locale-ur .brand-name {
-    font-size: 1.3rem;
-  }
-
   .site-header-tools {
     display: flex;
     flex-wrap: wrap;
@@ -508,10 +472,6 @@
 
   .locale-fa .site-nav-link {
     font-size: 0.88rem;
-  }
-
-  .locale-ur .site-nav-link {
-    font-size: 0.9rem;
   }
 
   .site-header-utils {

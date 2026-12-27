@@ -4,10 +4,10 @@ Khazin-e-Farci is a Persian-poetry website inspired by Ganjoor's reading-first l
 
 ## Scope (V1)
 
-- Localized routes: `/fa`, `/ur`, `/en` (`/` redirects to `/fa`)
-- Persian, Urdu, English interface routes with a language switcher
-- RTL for `fa`/`ur`, LTR for `en`
-- Nastaliq font for Urdu routes
+- Localized routes: `/fa`, `/en` (`/` redirects to `/fa`)
+- Persian, English interface routes with a language switcher
+- RTL for `fa`, LTR for `en`
+- Vazirmatn for Persian and Roboto for English
 - Home (poet list + poets by century), poet, category, poem, and search pages
 - Original Persian poem text always shown
 - On-demand English translation + summary on `/en` (Gemini, cached in Postgres, clearly labeled as machine translation)
@@ -97,7 +97,7 @@ Open http://localhost:3000 (redirects to `/fa`).
 
 ## On-demand English translation
 
-- Only `/en` poem pages offer an explicit "Generate English translation & summary" button; `/fa` and `/ur` stay Persian-only.
+- Only `/en` poem pages offer an explicit "Generate English translation & summary" button; `/fa` stays Persian-only.
 - Generation calls Google Gemini (`GEMINI_API_KEY`, free-tier-capable fallback chain ordered best → worse in `GEMINI_MODELS`) and caches the result in `poem_translations` keyed by `(poem_id, 'en')`. Later requests are DB-only; the provider is not called again unless the poem's `source_hash` changes.
 - Every translated unit appears inline beneath its corresponding Persian unit. Translations are always labeled "Machine translation — may contain errors".
 - If Ganjoor provides `poem_summary_fa`, that summary is translated and labeled "Summary translated from Ganjoor's Persian summary"; otherwise a summary is generated from the poem and labeled accordingly.

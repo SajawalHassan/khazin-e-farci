@@ -11,10 +11,9 @@ describe("English poet names from Ganjoor slugs", () => {
     expect(englishPoetName("sheikh-abolmahasin")).toBe("Sheikh Abolmahasin");
   });
 
-  it("uses English names only in en, and Persian names in fa/ur", () => {
+  it("uses English names only in en, and Persian names in fa", () => {
     expect(poetDisplayName(poet, "en")).toBe("Hafez");
     expect(poetDisplayName(poet, "fa")).toBe("حافظ");
-    expect(poetDisplayName(poet, "ur")).toBe("حافظ");
     expect(poetPersianName(poet)).toBe("حافظ");
   });
 });

@@ -21,7 +21,7 @@ export function getTranslationConfig() {
     globalWindowMs: 24 * 60 * 60 * 1000,
     leaseMs: intEnv("TRANSLATION_LEASE_SECONDS", 90) * 1000,
     requestTimeoutMs: intEnv("GEMINI_REQUEST_TIMEOUT_MS", 20000),
-    totalTimeoutMs: intEnv("TRANSLATION_TOTAL_TIMEOUT_MS", 100000),
+    totalTimeoutMs: intEnv("TRANSLATION_TOTAL_TIMEOUT_MS", 54000),
     rateLimitCooldownMs: intEnv("GEMINI_RATE_LIMIT_COOLDOWN_MS", 60_000, 0),
     unavailableCooldownMs: intEnv("GEMINI_UNAVAILABLE_COOLDOWN_MS", 30_000, 0),
     minModelCooldownMs: intEnv("GEMINI_MIN_MODEL_COOLDOWN_MS", 5_000, 0),
