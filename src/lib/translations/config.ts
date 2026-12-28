@@ -13,12 +13,20 @@ function intEnv(name: string, fallback: number, min = 1): number {
 
 export function getTranslationConfig() {
   return {
-    maxUnits: intEnv("TRANSLATION_MAX_UNITS", 100),
-    maxChars: intEnv("TRANSLATION_MAX_CHARS", 20000),
-    ipLimit: intEnv("TRANSLATION_IP_LIMIT", 30),
-    ipWindowMs: intEnv("TRANSLATION_IP_WINDOW_HOURS", 24) * 60 * 60 * 1000,
+    maxUnits: intEnv("TRANSLATION_MAX_UNITS", 40),
+    maxChars: intEnv("TRANSLATION_MAX_CHARS", 12000),
+    // Anonymous quota: per IP address.
+    anonymousMinuteLimit: intEnv("TRANSLATION_ANON_MINUTE_LIMIT", 1),
+    anonymousDailyLimit: intEnv("TRANSLATION_ANON_DAILY_LIMIT", 5),
+    // Authenticated quota: per user ID.
+    userMinuteLimit: intEnv("TRANSLATION_USER_MINUTE_LIMIT", 2),
+    userDailyLimit: intEnv("TRANSLATION_USER_DAILY_LIMIT", 15),
+    minuteWindowMs: 60 * 1000,
     globalDailyLimit: intEnv("TRANSLATION_GLOBAL_DAILY_LIMIT", 300),
     globalWindowMs: 24 * 60 * 60 * 1000,
+    // Kept as the fallback source for vocabulary rate limits.
+    ipLimit: intEnv("TRANSLATION_IP_LIMIT", 30),
+    ipWindowMs: intEnv("TRANSLATION_IP_WINDOW_HOURS", 24) * 60 * 60 * 1000,
     leaseMs: intEnv("TRANSLATION_LEASE_SECONDS", 90) * 1000,
     requestTimeoutMs: intEnv("GEMINI_REQUEST_TIMEOUT_MS", 20000),
     totalTimeoutMs: intEnv("TRANSLATION_TOTAL_TIMEOUT_MS", 54000),

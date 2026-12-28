@@ -21,6 +21,7 @@ import { poetHref } from "@/lib/routes";
 import { poetDisplayName } from "@/lib/poet-display";
 import { categoryDisplayName } from "@/lib/slug-display";
 import { getTranslationConfig, TRANSLATION_LOCALE } from "@/lib/translations/config";
+import { getRequestTranslationQuota } from "@/lib/translations/server-quota";
 import { displayableTranslation } from "@/lib/translations/service";
 import { pgTranslationStore } from "@/lib/translations/store";
 import { buildCanonicalPoem, checkEligibility } from "@/lib/translations/units";
@@ -121,6 +122,10 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
   const translationNote = !eligibility.eligible
     ? t(lang, eligibility.reason === "no_units" ? "translationUnavailable" : "translationTooLong")
     : null;
+  const quota =
+    lang === "en" && eligibility.eligible && !translation
+      ? await getRequestTranslationQuota(viewer?.userId)
+      : null;
 
   const aside = (
     <>
@@ -136,11 +141,14 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
         <section className="apparatus-block apparatus-generation">
           <h2 className="apparatus-title">{t(lang, "englishApparatus")}</h2>
           <GeneratePoemArtifacts
+            key={poem.id}
             poemId={poem.id}
             translationReady={Boolean(translation)}
             vocabularyReady={Boolean(vocabulary)}
             translationEligible={eligibility.eligible}
             vocabularyEligible={vocabEligibility.eligible}
+            initialQuota={quota}
+            signInHref={signInHref}
             labels={{
               generate: t(lang, "generateTranslationAndVocabulary"),
               generating: t(lang, "generatingTranslationAndVocabulary"),
@@ -152,6 +160,10 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
               vocabularyTimeout: t(lang, "vocabularyTimeout"),
               retry: t(lang, "retryTranslation"),
               retryVocabulary: t(lang, "retryVocabulary"),
+              quotaRemaining: t(lang, "translationQuotaRemaining"),
+              quotaSignInPrompt: t(lang, "translationQuotaSignInPrompt"),
+              signIn: t(lang, "signIn"),
+              minuteLimitToast: t(lang, "translationMinuteLimitToast"),
             }}
           />
           {translationNote ? <p className="micro-note">{translationNote}</p> : null}

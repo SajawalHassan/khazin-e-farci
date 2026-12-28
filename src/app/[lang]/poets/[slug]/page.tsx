@@ -25,9 +25,11 @@ import { GenerateTranslationButton } from "@/components/generate-translation";
 import { CornerMotif } from "@/components/motifs";
 import { RouteLoading } from "@/components/route-loading";
 import Image from "next/image";
+import { getViewer } from "@/lib/auth/session";
 import { TRANSLATION_LOCALE } from "@/lib/translations/config";
 import { displayablePoetDescription } from "@/lib/translations/poet-service";
 import { pgPoetDescriptionStore } from "@/lib/translations/poet-store";
+import { getRequestTranslationQuota } from "@/lib/translations/server-quota";
 import { buildCanonicalPoetDescription, checkPoetEligibility } from "@/lib/translations/poet-units";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/poets/[slug]">) {
@@ -57,10 +59,11 @@ async function PoetPageContent({ params }: { params: PageProps<"/[lang]/poets/[s
 async function PoetContent({ lang, slug }: { lang: Locale; slug: string }) {
   const poet = await getPoetBySlug(slug);
   if (!poet) notFound();
-  const [root, descriptionRow, sample] = await Promise.all([
+  const [root, descriptionRow, sample, viewer] = await Promise.all([
     getPoetRootCategory(poet.id),
     lang === "en" ? pgPoetDescriptionStore.get(poet.id, TRANSLATION_LOCALE) : Promise.resolve(null),
     getPoetSampleCouplet(poet.id, sampleUrlForPoet(poet.slug)),
+    getViewer(),
   ]);
   const [children, rootPoems] = root
     ? await Promise.all([getChildCategories(root.id), getCategoryPoems(root.id)])
@@ -72,6 +75,11 @@ async function PoetContent({ lang, slug }: { lang: Locale; slug: string }) {
   const canonical = buildCanonicalPoetDescription(poet);
   const eligibility = checkPoetEligibility(canonical);
   const generated = lang === "en" ? displayablePoetDescription(descriptionRow, canonical) : null;
+  const signInHref = `/${lang}/signin?next=${encodeURIComponent(`/${lang}/poets/${poet.slug}`)}`;
+  const quota =
+    lang === "en" && eligibility.eligible && !generated
+      ? await getRequestTranslationQuota(viewer?.userId)
+      : null;
 
   const displayName = poetDisplayName(poet, lang);
   const secondaryPersianName = poetFullName(poet.nameFa, poet.nicknameFa) ?? poetPersianName(poet);
@@ -204,20 +212,29 @@ async function PoetContent({ lang, slug }: { lang: Locale; slug: string }) {
               ) : null}
               {lang === "en" ? (
                 eligibility.eligible ? (
-                  <div className="bio-generate">
-                    <GenerateTranslationButton
-                      id={poet.id}
-                      kind="poet"
-                      labels={{
-                        generate: t(lang, "generatePoetDescription"),
-                        generating: t(lang, "generatingPoetDescription"),
-                        failed: t(lang, "poetDescriptionFailed"),
-                        rateLimit: t(lang, "poetDescriptionRateLimit"),
-                        timeout: t(lang, "poetDescriptionTimeout"),
-                        retry: t(lang, "retryPoetDescription"),
-                      }}
-                    />
-                  </div>
+                  quota ? (
+                    <div className="bio-generate">
+                      <GenerateTranslationButton
+                        key={poet.id}
+                        id={poet.id}
+                        kind="poet"
+                        initialQuota={quota}
+                        signInHref={signInHref}
+                        labels={{
+                          generate: t(lang, "generatePoetDescription"),
+                          generating: t(lang, "generatingPoetDescription"),
+                          failed: t(lang, "poetDescriptionFailed"),
+                          rateLimit: t(lang, "poetDescriptionRateLimit"),
+                          timeout: t(lang, "poetDescriptionTimeout"),
+                          retry: t(lang, "retryPoetDescription"),
+                          quotaRemaining: t(lang, "translationQuotaRemaining"),
+                          quotaSignInPrompt: t(lang, "translationQuotaSignInPrompt"),
+                          signIn: t(lang, "signIn"),
+                          minuteLimitToast: t(lang, "translationMinuteLimitToast"),
+                        }}
+                      />
+                    </div>
+                  ) : null
                 ) : (
                   <p className="micro-note">{t(lang, "translationUnavailable")}</p>
                 )

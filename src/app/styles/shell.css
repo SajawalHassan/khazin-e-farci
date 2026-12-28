@@ -302,6 +302,42 @@
   line-height: 1.75;
 }
 
+.generation-quota {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  max-width: 30rem;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.generation-quota-remaining {
+  color: var(--ink-soft);
+}
+
+.generation-quota-upgrade .inline-link {
+  font-weight: 500;
+}
+
+.generation-toast {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  inset-inline-end: 1.25rem;
+  z-index: 90;
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.42);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  line-height: 1.75;
+}
+
 /* ---------- Breadcrumb ---------- */
 
 .breadcrumb {

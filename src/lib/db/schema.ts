@@ -276,7 +276,7 @@ export const translationRateLimits = pgTable(
   "translation_rate_limits",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    bucketType: text("bucket_type").notNull(), // ip|global_day
+    bucketType: text("bucket_type").notNull(), // ip|ip_day|user|user_day|global_day
     bucketKey: text("bucket_key").notNull(),
     count: integer("count").notNull().default(0),
     windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),

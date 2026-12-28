@@ -218,6 +218,53 @@ describe("generatePoemTranslation service", () => {
     const res = await generatePoemTranslation(2625, { ip: "1.2.3.4", store, generate, now: () => Date.parse("2026-12-23T10:00:00Z") });
     expect(res.status).toBe(429);
     expect(res.body.error).toBe("rate_limit_exceeded");
+    expect(res.body.limitWindow).toBe("minute");
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("uses authenticated limits and reports quota without charging cached results", async () => {
+    stubQueries();
+    const { store } = makeStore();
+    let consumes = 0;
+    const baseConsume = store.consumeRateLimit.bind(store);
+    store.consumeRateLimit = async (type, key, windowMs, limit) => {
+      consumes += 1;
+      return baseConsume(type, key, windowMs, limit);
+    };
+    store.getRateLimitState = async () => ({ count: 1, windowStart: new Date() });
+    const generate = vi.fn().mockResolvedValue({ model: "gemini-3.8-flash", response: modelResponse });
+    const now = () => Date.parse("2026-12-23T10:00:05.000Z");
+
+    const first = await generatePoemTranslation(2625, { ip: "1.2.3.4", userId: "user-1", store, generate, now });
+    expect(first.status).toBe(200);
+    expect(first.body.quota).toMatchObject({
+      authenticated: true,
+      dailyLimit: 15,
+      minuteLimit: 2,
+      dailyRemaining: 14,
+    });
+    expect(consumes).toBe(3);
+
+    const second = await generatePoemTranslation(2625, { ip: "1.2.3.4", userId: "user-1", store, generate, now });
+    expect(second.status).toBe(200);
+    expect(second.body.quota?.authenticated).toBe(true);
+    expect(consumes).toBe(3);
+  });
+
+  it("returns the daily limit window when the daily quota is exhausted", async () => {
+    stubQueries();
+    const { store } = makeStore();
+    store.consumeRateLimit = async (type) => type !== "ip_day";
+    const generate = vi.fn();
+    const res = await generatePoemTranslation(2625, {
+      ip: "1.2.3.4",
+      store,
+      generate,
+      now: () => Date.parse("2026-12-23T10:00:00Z"),
+    });
+    expect(res.status).toBe(429);
+    expect(res.body.limitWindow).toBe("day");
+    expect(res.body.quota?.dailyLimit).toBe(5);
     expect(generate).not.toHaveBeenCalled();
   });
 });

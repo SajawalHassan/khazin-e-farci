@@ -13,16 +13,11 @@ export type Viewer = {
   createdAt: Date;
 };
 
-/**
- * Request-scoped session read. Returns null for anonymous visitors or when
- * auth is not configured, keeping every public page usable either way.
- */
-export const getViewer = cache(async (): Promise<Viewer | null> => {
+async function readViewer(requestHeaders: Headers): Promise<Viewer | null> {
   const auth = getAuth();
   if (!auth) return null;
-  await connection();
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
+    const session = await auth.api.getSession({ headers: requestHeaders });
     if (!session?.user) return null;
     const user = session.user as typeof session.user & { bio?: string | null };
     return {
@@ -37,4 +32,20 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     console.error("Failed to read the current auth session", error);
     return null;
   }
+}
+
+/** Resolves the viewer from an API route's request headers. */
+export async function getViewerFromHeaders(requestHeaders: Headers): Promise<Viewer | null> {
+  return readViewer(requestHeaders);
+}
+
+/**
+ * Request-scoped session read. Returns null for anonymous visitors or when
+ * auth is not configured, keeping every public page usable either way.
+ */
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  const auth = getAuth();
+  if (!auth) return null;
+  await connection();
+  return readViewer(await headers());
 });

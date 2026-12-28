@@ -3,6 +3,8 @@ import { db } from "@/lib/db/client";
 import { poemTranslations } from "@/lib/db/schema";
 import type { StoredTranslationBody, SummarySource } from "./schema";
 import { GLOSSARY_VERSION, PROMPT_VERSION, TRANSLATION_LOCALE, TRANSLATION_PROVIDER } from "./config";
+import type { RateLimitBucketType, RateLimitState } from "./rate-limit";
+import { consumeRateLimitRow, readRateLimitRow } from "./rate-limit-store";
 
 export type TranslationRow = {
   poemId: number;
@@ -33,7 +35,8 @@ export type CompleteTranslationInput = {
 
 export interface TranslationStore {
   get(poemId: number, locale: string): Promise<TranslationRow | null>;
-  consumeRateLimit(bucketType: "ip" | "global_day", bucketKey: string, windowMs: number, limit: number): Promise<boolean>;
+  consumeRateLimit(bucketType: RateLimitBucketType, bucketKey: string, windowMs: number, limit: number): Promise<boolean>;
+  getRateLimitState?(bucketType: RateLimitBucketType, bucketKey: string): Promise<RateLimitState | null>;
   claim(poemId: number, locale: string, sourceHash: string, leaseMs: number): Promise<boolean>;
   complete(input: CompleteTranslationInput): Promise<void>;
   fail(poemId: number, locale: string, errorCode: string): Promise<void>;
@@ -71,21 +74,11 @@ export const pgTranslationStore: TranslationStore = {
   },
 
   async consumeRateLimit(bucketType, bucketKey, windowMs, limit) {
-    const rows = await db.execute(sql`
-      insert into translation_rate_limits (bucket_type, bucket_key, window_start, count, updated_at)
-      values (${bucketType}, ${bucketKey}, now(), 1, now())
-      on conflict (bucket_type, bucket_key) do update
-      set count = case
-            when translation_rate_limits.window_start > now() - (${windowMs} * interval '1 millisecond')
-            then translation_rate_limits.count + 1 else 1 end,
-          window_start = case
-            when translation_rate_limits.window_start > now() - (${windowMs} * interval '1 millisecond')
-            then translation_rate_limits.window_start else now() end,
-          updated_at = now()
-      returning count
-    `);
-    const count = Number((rows as unknown as Array<{ count: number }>)[0]?.count ?? 0);
-    return count <= limit;
+    return consumeRateLimitRow(bucketType, bucketKey, windowMs, limit);
+  },
+
+  async getRateLimitState(bucketType, bucketKey) {
+    return readRateLimitRow(bucketType, bucketKey);
   },
 
   async claim(poemId, locale, sourceHash, leaseMs) {

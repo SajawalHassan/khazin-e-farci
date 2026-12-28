@@ -32,6 +32,19 @@ export const TranslationRequestSchema = z.object({
 });
 export type TranslationRequest = z.infer<typeof TranslationRequestSchema>;
 
+export const TranslationQuotaSchema = z.object({
+  authenticated: z.boolean(),
+  dailyLimit: z.number().int().nonnegative(),
+  dailyUsed: z.number().int().nonnegative(),
+  dailyRemaining: z.number().int().nonnegative(),
+  minuteLimit: z.number().int().nonnegative(),
+  minuteRemaining: z.number().int().nonnegative(),
+  signedInMinuteLimit: z.number().int().nonnegative(),
+  signedInDailyLimit: z.number().int().nonnegative(),
+  resetsAt: z.string(),
+});
+export type TranslationQuota = z.infer<typeof TranslationQuotaSchema>;
+
 export const TranslationResponseSchema = z.object({
   status: z.enum(["ready", "pending", "failed"]),
   summary: z.string().nullable().optional(),
@@ -40,5 +53,8 @@ export const TranslationResponseSchema = z.object({
   model: z.string().nullable().optional(),
   error: z.string().nullable().optional(),
   retryable: z.boolean().optional(),
+  quota: TranslationQuotaSchema.optional(),
+  limitWindow: z.enum(["minute", "day"]).optional(),
+  retryAfterSeconds: z.number().int().positive().optional(),
 });
 export type TranslationResponse = z.infer<typeof TranslationResponseSchema>;

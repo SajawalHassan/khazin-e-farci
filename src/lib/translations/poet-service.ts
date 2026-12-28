@@ -6,6 +6,8 @@ import { buildPoetDescriptionPrompt, POET_GEMINI_RESPONSE_JSON_SCHEMA, POET_PROM
 import { pgPoetDescriptionStore, type PoetDescriptionStore, type PoetTranslationRow } from "./poet-store";
 import { buildCanonicalPoetDescription, checkPoetEligibility, type CanonicalPoetDescription } from "./poet-units";
 import { PoetGeminiResponseSchema, validatePoetGeminiResponse, validateStoredPoetDescription, type PoetDescriptionBody } from "./poet-validate";
+import { consumeTranslationRateLimit, readTranslationQuota } from "./rate-limit";
+import { TranslationQuotaSchema, type TranslationQuota } from "./schema";
 
 export const PoetDescriptionResponseSchema = z.discriminatedUnion("status", [
   z.object({
@@ -17,9 +19,17 @@ export const PoetDescriptionResponseSchema = z.discriminatedUnion("status", [
     birthYearText: z.string().nullable(),
     deathYearText: z.string().nullable(),
     model: z.string().nullable(),
+    quota: TranslationQuotaSchema.optional(),
   }),
-  z.object({ status: z.literal("pending") }),
-  z.object({ status: z.literal("failed"), error: z.string().optional(), retryable: z.boolean() }),
+  z.object({ status: z.literal("pending"), quota: TranslationQuotaSchema.optional() }),
+  z.object({
+    status: z.literal("failed"),
+    error: z.string().optional(),
+    retryable: z.boolean(),
+    quota: TranslationQuotaSchema.optional(),
+    limitWindow: z.enum(["minute", "day"]).optional(),
+    retryAfterSeconds: z.number().int().positive().optional(),
+  }),
 ]);
 export type PoetDescriptionResponse = z.infer<typeof PoetDescriptionResponseSchema>;
 
@@ -35,7 +45,11 @@ export type PoetServiceDeps = {
   now?: () => number;
 };
 
-function readyResponse(body: PoetDescriptionBody, model: string | null): PoetDescriptionResponse {
+function readyResponse(
+  body: PoetDescriptionBody,
+  model: string | null,
+  quota?: TranslationQuota,
+): PoetDescriptionResponse {
   return PoetDescriptionResponseSchema.parse({
     status: "ready",
     description: body.description,
@@ -45,6 +59,7 @@ function readyResponse(body: PoetDescriptionBody, model: string | null): PoetDes
     birthYearText: body.birthYearText,
     deathYearText: body.deathYearText,
     model,
+    quota,
   });
 }
 
@@ -72,10 +87,11 @@ export function displayablePoetDescription(
 
 export async function generatePoetDescription(
   poetId: number,
-  opts: { ip?: string; store?: PoetDescriptionStore; generate?: PoetServiceDeps["generate"]; generateDeps?: GeneratorDeps; now?: () => number } = {},
+  opts: { ip?: string; userId?: string; store?: PoetDescriptionStore; generate?: PoetServiceDeps["generate"]; generateDeps?: GeneratorDeps; now?: () => number } = {},
 ): Promise<PoetServiceResult> {
   const store = opts.store ?? pgPoetDescriptionStore;
   const config = getTranslationConfig();
+  const quotaOpts = { ip: opts.ip, userId: opts.userId, now: opts.now };
   const poetRow = await getPoetById(poetId);
   if (!poetRow) {
     return { status: 404, body: { status: "failed", error: "poet_not_found", retryable: false } };
@@ -88,26 +104,32 @@ export async function generatePoetDescription(
 
   const cached = displayablePoetDescription(await store.get(poetId, TRANSLATION_LOCALE), canonical);
   if (cached) {
-    return { status: 200, body: readyResponse(cached.body, cached.model) };
+    const quota = await readTranslationQuota(store, quotaOpts);
+    return { status: 200, body: readyResponse(cached.body, cached.model, quota) };
   }
 
-  const day = (opts.now ?? Date.now)();
-  const dayKey = new Date(day).toISOString().slice(0, 10);
-  const ipKey = `poet:${(opts.ip ?? "unknown").slice(0, 80)}:${dayKey}`;
-  const [ipAllowed, globalAllowed] = await Promise.all([
-    store.consumeRateLimit("ip", ipKey, config.ipWindowMs, config.ipLimit),
-    store.consumeRateLimit("global_day", `poet_global:${dayKey}`, config.globalWindowMs, config.globalDailyLimit),
-  ]);
-  if (!ipAllowed || !globalAllowed) {
-    return { status: 429, body: { status: "failed", error: "rate_limit_exceeded", retryable: true } };
+  const decision = await consumeTranslationRateLimit(store, quotaOpts);
+  if (!decision.allowed) {
+    return {
+      status: 429,
+      body: {
+        status: "failed",
+        error: "rate_limit_exceeded",
+        retryable: true,
+        quota: decision.quota,
+        limitWindow: decision.limitWindow,
+        retryAfterSeconds: decision.retryAfterSeconds,
+      },
+    };
   }
+  const quota = decision.quota;
 
   const claimed = await store.claim(poetId, TRANSLATION_LOCALE, canonical.sourceHash, config.leaseMs);
   if (!claimed) {
     const row = await store.get(poetId, TRANSLATION_LOCALE);
     const finished = displayablePoetDescription(row, canonical);
-    if (finished) return { status: 200, body: readyResponse(finished.body, finished.model) };
-    return { status: 202, body: { status: "pending" } };
+    if (finished) return { status: 200, body: readyResponse(finished.body, finished.model, quota) };
+    return { status: 202, body: { status: "pending", quota } };
   }
 
   try {
@@ -138,13 +160,13 @@ export async function generatePoetDescription(
       body,
       model,
     });
-    return { status: 200, body: readyResponse(body, model) };
+    return { status: 200, body: readyResponse(body, model, quota) };
   } catch (err) {
     const code = err instanceof TranslationGenerationError ? err.code : "generation_failed";
     const retryable = !(err instanceof TranslationGenerationError) || err.retryable;
     console.error(`[poet-description] poet=${poetId} failed: ${code}`);
     await store.fail(poetId, TRANSLATION_LOCALE, code);
-    return { status: 502, body: { status: "failed", error: code, retryable } };
+    return { status: 502, body: { status: "failed", error: code, retryable, quota } };
   }
 }
 

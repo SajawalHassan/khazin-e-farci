@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { getViewerFromHeaders } from "@/lib/auth/session";
 import { clientIp, json } from "@/lib/translations/http";
 import { TranslationRequestSchema } from "@/lib/translations/schema";
 import { generatePoemTranslation, getTranslationStatus } from "@/lib/translations/service";
@@ -16,8 +17,14 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return json({ status: "failed", error: "invalid_request", retryable: false }, 400);
   }
-  const result = await generatePoemTranslation(parsed.data.poemId, { ip: clientIp(request) });
-  return json(result.body, result.status);
+  const viewer = await getViewerFromHeaders(request.headers);
+  const result = await generatePoemTranslation(parsed.data.poemId, {
+    ip: clientIp(request),
+    userId: viewer?.userId,
+  });
+  return json(result.body, result.status, result.body.retryAfterSeconds
+    ? { "Retry-After": String(result.body.retryAfterSeconds) }
+    : undefined);
 }
 
 export async function GET(request: NextRequest) {
