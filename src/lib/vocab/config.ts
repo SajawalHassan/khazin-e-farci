@@ -27,25 +27,29 @@ function boolEnv(name: string, fallback: boolean): boolean {
 
 /** Hash of the general dictionary's generation methodology (normalized word -> lexical entry). */
 export function getDictionaryMethodologyHash(): string {
-  return sha256(JSON.stringify({
-    normalization: VOCAB_NORMALIZATION_VERSION,
-    prompt: VOCAB_PROMPT_VERSION,
-    schema: VOCAB_SCHEMA_VERSION,
-    pos: VOCAB_POS_VERSION,
-  }));
+  return sha256(
+    JSON.stringify({
+      normalization: VOCAB_NORMALIZATION_VERSION,
+      prompt: VOCAB_PROMPT_VERSION,
+      schema: VOCAB_SCHEMA_VERSION,
+      pos: VOCAB_POS_VERSION,
+    }),
+  );
 }
 
 /** Hash of the full per-poem vocabulary methodology, including extraction and coverage policy. */
 export function getVocabularyMethodologyHash(): string {
   const cfg = getVocabularyConfig();
-  return sha256(JSON.stringify({
-    extraction: VOCAB_EXTRACTION_VERSION,
-    normalization: VOCAB_NORMALIZATION_VERSION,
-    prompt: VOCAB_PROMPT_VERSION,
-    schema: VOCAB_SCHEMA_VERSION,
-    pos: VOCAB_POS_VERSION,
-    contextualEnabled: cfg.contextualEnabled,
-  }));
+  return sha256(
+    JSON.stringify({
+      extraction: VOCAB_EXTRACTION_VERSION,
+      normalization: VOCAB_NORMALIZATION_VERSION,
+      prompt: VOCAB_PROMPT_VERSION,
+      schema: VOCAB_SCHEMA_VERSION,
+      pos: VOCAB_POS_VERSION,
+      contextualEnabled: cfg.contextualEnabled,
+    }),
+  );
 }
 
 export function getVocabularyConfig() {

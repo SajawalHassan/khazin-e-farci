@@ -9,6 +9,9 @@ import {
   uniqueIndex,
   jsonb,
 } from "drizzle-orm/pg-core";
+import { authUsers } from "./auth-schema";
+
+export { authUsers, authSessions, authAccounts, authVerifications } from "./auth-schema";
 
 export const ingestSnapshots = pgTable("ingest_snapshot", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -381,5 +384,61 @@ export const poemVocabularyWords = pgTable(
   (t) => [
     primaryKey({ columns: [t.poemId, t.wordKey] }),
     index("poem_vocabulary_words_word_key_idx").on(t.wordKey),
+  ],
+);
+
+// Personal library: all rows are owned by a Better Auth user and private.
+export const savedPoems = pgTable(
+  "saved_poems",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.poemId] }),
+    index("saved_poems_user_idx").on(t.userId),
+    index("saved_poems_poem_idx").on(t.poemId),
+  ],
+);
+
+export const savedCouplets = pgTable(
+  "saved_couplets",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    coupletKey: text("couplet_key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.poemId, t.coupletKey] }),
+    index("saved_couplets_user_idx").on(t.userId),
+  ],
+);
+
+export const poemNotes = pgTable(
+  "poem_notes",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    poemId: integer("poem_id")
+      .notNull()
+      .references(() => poems.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.poemId] }),
+    index("poem_notes_user_idx").on(t.userId),
   ],
 );

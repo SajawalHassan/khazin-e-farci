@@ -11,7 +11,10 @@ import {
 import { GeneratePoemArtifacts } from "@/components/generate-translation";
 import { ReaderFrame } from "@/components/reader-frame";
 import { PoemBody } from "@/components/poem-body";
+import { PoemAccountPanel } from "@/components/poem-account-panel";
 import { VocabularyPopover } from "@/components/vocabulary-popover";
+import { getViewer } from "@/lib/auth/session";
+import { getPoemAccountState } from "@/lib/account/queries";
 import { formatNumber, formatPoemFormat } from "@/lib/display";
 import { localeDir, t, type Locale } from "@/lib/i18n";
 import { poetHref } from "@/lib/routes";
@@ -38,13 +41,15 @@ export function PoemView({ lang, poet, poem }: PoemViewProps) {
 }
 
 async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
-  const [versesRows, sections, adjacent, credits, breadcrumb] = await Promise.all([
+  const [versesRows, sections, adjacent, credits, breadcrumb, viewer] = await Promise.all([
     getPoemVerses(poem.id),
     getPoemSections(poem.id),
     getAdjacentPoems(poem.catId, poem.id),
     getSourceCredits(),
     getCategoryBreadcrumb(poem.catId),
+    getViewer(),
   ]);
+  const account = viewer ? await getPoemAccountState(viewer.userId, poem.id) : null;
 
   const canonical = buildCanonicalPoem(versesRows, poem.poemSummaryFa);
   const translationConfig = getTranslationConfig();
@@ -76,6 +81,8 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
   const rtl = localeDir(lang) === "rtl";
   const backArrow = rtl ? "→" : "←";
   const forwardArrow = rtl ? "←" : "→";
+  const poemHref = poetHref(lang, poem.fullUrl);
+  const signInHref = `/${lang}/signin?next=${encodeURIComponent(poemHref)}`;
 
   const translationBody = lang === "en" && translation ? translation.body : null;
   const poemFormat = formatPoemFormat(poem.format, lang);
@@ -219,11 +226,25 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
         aside={aside}
       >
         <PoemBody
+          key={`body-${poem.id}`}
           blocks={canonical.blocks}
           translationBody={translationBody}
           sections={sections}
           locale={lang}
           vocabulary={vocabulary}
+          poemId={poem.id}
+          signedIn={Boolean(viewer)}
+          savedCoupletKeys={account?.savedCoupletKeys ?? []}
+          signInHref={signInHref}
+        />
+        <PoemAccountPanel
+          key={`account-${poem.id}`}
+          lang={lang}
+          poemId={poem.id}
+          signedIn={Boolean(viewer)}
+          initialSaved={account?.saved ?? false}
+          initialNote={account?.note ?? null}
+          signInHref={signInHref}
         />
         {vocabulary ? (
           <VocabularyPopover

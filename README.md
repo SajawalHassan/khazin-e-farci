@@ -95,6 +95,13 @@ Open http://localhost:3000 (redirects to `/fa`).
 - `pnpm index:search` - rebuild Typesense index
 - `pnpm vocab:backfill-roman-urdu [--limit=N]` - backfill Roman Urdu pronunciations for existing ready vocabularies and promote them to the current vocabulary methodology (resumable)
 
+## Accounts and personal library
+
+- Authentication uses Better Auth with Google OAuth only. Configure `BETTER_AUTH_SECRET` (32+ chars), `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` in `.env.local`.
+- Add `${BETTER_AUTH_URL}/api/auth/callback/google` as an authorized redirect URI in the Google OAuth client.
+- Public pages remain readable and crawlable without signing in. Sign-in (`/[lang]/signin`), profile (`/[lang]/profile`), saved poems/couplets, and poem notes are private (`noindex`) and require a session.
+- Following the schema change, run `pnpm db:push` to create the Better Auth and personal library tables.
+
 ## On-demand English translation
 
 - Only `/en` poem pages offer an explicit "Generate English translation & summary" button; `/fa` stays Persian-only.

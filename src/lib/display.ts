@@ -47,6 +47,17 @@ export function formatCenturyLabel(centuryAh: number, locale: Locale): string {
   return `سدهٔ ${ordinal} هجری`;
 }
 
+/** Format an account date (e.g. join date) for the active locale. */
+export function formatAccountDate(date: Date, locale: Locale): string {
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(locale === "fa" ? "fa-IR" : "en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 export type LifeDates = {
   birthYearLHijri: number | null;
   validBirthDate: boolean | null;

@@ -13,8 +13,8 @@ function intEnv(name: string, fallback: number, min = 1): number {
 
 export function getTranslationConfig() {
   return {
-    maxUnits: intEnv("TRANSLATION_MAX_UNITS", 40),
-    maxChars: intEnv("TRANSLATION_MAX_CHARS", 12000),
+    maxUnits: intEnv("TRANSLATION_MAX_UNITS", 100),
+    maxChars: intEnv("TRANSLATION_MAX_CHARS", 20000),
     ipLimit: intEnv("TRANSLATION_IP_LIMIT", 30),
     ipWindowMs: intEnv("TRANSLATION_IP_WINDOW_HOURS", 24) * 60 * 60 * 1000,
     globalDailyLimit: intEnv("TRANSLATION_GLOBAL_DAILY_LIMIT", 300),

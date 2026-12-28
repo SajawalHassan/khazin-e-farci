@@ -4,6 +4,7 @@ import type { StoredTranslationBody } from "@/lib/translations/schema";
 import type { CanonicalPoem } from "@/lib/translations/units";
 import { groupVocabularyLine } from "@/lib/vocab/render";
 import type { VocabularyWordView } from "@/lib/vocab/schema";
+import { CoupletSaveButton } from "./couplet-save-button";
 
 type Props = {
   blocks: CanonicalPoem["blocks"];
@@ -11,6 +12,10 @@ type Props = {
   sections: Array<{ plainTextFa: string | null }>;
   locale: Locale;
   vocabulary: VocabularyWordView[] | null;
+  poemId: number;
+  signedIn: boolean;
+  savedCoupletKeys: string[];
+  signInHref: string;
 };
 
 function renderLine(line: string, vocabKeys: Set<string> | null) {
@@ -43,9 +48,20 @@ function renderLine(line: string, vocabKeys: Set<string> | null) {
  * Renders the canonical poem blocks as couplets with inline translations,
  * annotations as marginal notes, and vocabulary-backed words when available.
  */
-export function PoemBody({ blocks, translationBody, sections, locale, vocabulary }: Props) {
+export function PoemBody({
+  blocks,
+  translationBody,
+  sections,
+  locale,
+  vocabulary,
+  poemId,
+  signedIn,
+  savedCoupletKeys,
+  signInHref,
+}: Props) {
   let coupletOrdinal = 0;
   const vocabKeys = vocabulary ? new Set(vocabulary.map((word) => word.wordKey)) : null;
+  const savedCouplets = new Set(savedCoupletKeys);
   return (
     <div className="prose-poem" dir="rtl" lang="fa">
       {blocks.length > 0 ? (
@@ -72,13 +88,24 @@ export function PoemBody({ blocks, translationBody, sections, locale, vocabulary
               data-number={numberLabel}
             >
               {isCouplet ? (
-                <div className="couplet">
-                  {unit.lines.map((line, i) => (
-                    <div key={i} className={i === 0 ? "misra misra-1" : "misra misra-2"}>
-                      {renderLine(line, vocabKeys)}
-                    </div>
-                  ))}
-                </div>
+                <>
+                  <div className="couplet">
+                    {unit.lines.map((line, i) => (
+                      <div key={i} className={i === 0 ? "misra misra-1" : "misra misra-2"}>
+                        {renderLine(line, vocabKeys)}
+                      </div>
+                    ))}
+                  </div>
+                  {signedIn ? (
+                    <CoupletSaveButton
+                      lang={locale}
+                      poemId={poemId}
+                      coupletKey={unit.key}
+                      initialSaved={savedCouplets.has(unit.key)}
+                      signInHref={signInHref}
+                    />
+                  ) : null}
+                </>
               ) : (
                 <div className="poem-lines">
                   {unit.lines.map((line, i) => (

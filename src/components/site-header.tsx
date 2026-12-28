@@ -4,6 +4,7 @@ import { t, type Locale } from "@/lib/i18n";
 import { Emblem } from "./motifs";
 import { SiteNav } from "./site-nav";
 import { LanguageSwitcher } from "./language-switcher";
+import { AuthMenu } from "./auth-menu";
 
 function NavFallback({ lang }: { lang: Locale }) {
   return (
@@ -36,6 +37,9 @@ export function SiteHeader({ lang }: { lang: Locale }) {
             <SiteNav lang={lang} />
           </Suspense>
           <div className="site-header-utils">
+            <Suspense fallback={<span className="auth-fallback" aria-hidden="true" />}>
+              <AuthMenu lang={lang} />
+            </Suspense>
             <Suspense fallback={<span className="lang-fallback" aria-hidden="true" />}>
               <LanguageSwitcher lang={lang} />
             </Suspense>
