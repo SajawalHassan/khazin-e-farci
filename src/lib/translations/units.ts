@@ -1,12 +1,14 @@
-import { TRANSLATION_SCHEMA_VERSION } from "./config";
+import { POEM_TRANSLATION_SCHEMA_VERSION } from "./config";
 import { sha256 } from "./hash";
 import type { SummarySource } from "./schema";
+import { normalizePersianSummary } from "@/lib/summaries";
 
 export type VerseRow = {
   vOrder: number;
   position: string | null;
   coupletIndex: number | null;
   textFa: string;
+  coupletSummaryFa?: string | null;
 };
 
 export type PoemUnit = {
@@ -15,6 +17,7 @@ export type PoemUnit = {
   positions: string[];
   minVOrder: number;
   renderType: "couplet" | "prose";
+  summaryFa: string | null;
 };
 
 export type PoemAnnotation = {
@@ -47,7 +50,7 @@ export function buildCanonicalPoem(
   verses: VerseRow[],
   poemSummaryFa: string | null | undefined,
 ): CanonicalPoem {
-  const summaryInput = poemSummaryFa?.trim() ? poemSummaryFa.trim() : null;
+  const summaryInput = normalizePersianSummary(poemSummaryFa);
   const summarySource: SummarySource = summaryInput
     ? "ganjoor_summary_translated"
     : "generated_from_poem";
@@ -71,12 +74,16 @@ export function buildCanonicalPoem(
     const key = idx !== null && idx >= 0 ? String(idx) : `v:${row.vOrder}`;
     let unit = unitMap.get(key);
     if (!unit) {
-      unit = { key, lines: [], positions: [], minVOrder: row.vOrder, renderType: "prose" };
+      unit = { key, lines: [], positions: [], minVOrder: row.vOrder, renderType: "prose", summaryFa: null };
       unitMap.set(key, unit);
     }
     unit.lines.push(text);
     unit.positions.push(position);
     unit.minVOrder = Math.min(unit.minVOrder, row.vOrder);
+    if (!unit.summaryFa) {
+      const summary = normalizePersianSummary(row.coupletSummaryFa);
+      if (summary) unit.summaryFa = summary;
+    }
   }
 
   const units = [...unitMap.values()].sort((a, b) => a.minVOrder - b.minVOrder);
@@ -104,10 +111,15 @@ export function buildCanonicalPoem(
 
   const sourceHash = sha256(
     JSON.stringify({
-      schemaVersion: TRANSLATION_SCHEMA_VERSION,
+      schemaVersion: POEM_TRANSLATION_SCHEMA_VERSION,
       summarySource,
       summaryInput,
-      units: units.map((u) => ({ key: u.key, lines: u.lines, positions: u.positions })),
+      units: units.map((u) => ({
+        key: u.key,
+        lines: u.lines,
+        positions: u.positions,
+        summaryFa: u.summaryFa,
+      })),
     }),
   );
 
@@ -120,6 +132,7 @@ export function checkEligibility(
 ): Eligibility {
   if (poem.units.length === 0) return { eligible: false, reason: "no_units" };
   if (poem.units.length > limits.maxUnits) return { eligible: false, reason: "too_many_units" };
-  if (poem.totalChars > limits.maxChars) return { eligible: false, reason: "too_many_chars" };
+  const summaryChars = poem.units.reduce((sum, unit) => sum + (unit.summaryFa?.length ?? 0), 0);
+  if (poem.totalChars + summaryChars > limits.maxChars) return { eligible: false, reason: "too_many_chars" };
   return { eligible: true };
 }

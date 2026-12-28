@@ -128,6 +128,36 @@ describe("generatePoemTranslation service", () => {
     });
   });
 
+  it("provides couplet summaries to the model and stores their English translations", async () => {
+    stubQueries();
+    queries.getPoemVerses.mockResolvedValue([
+      {
+        ...sampleVerses[0],
+        coupletSummaryFa: "هوش مصنوعی: بیت از رد کردن غذای سنگین می‌گوید.",
+      },
+      sampleVerses[1],
+    ]);
+    const { store } = makeStore();
+    const response: GeminiTranslationResponse = {
+      ...modelResponse,
+      couplets: [
+        {
+          ...modelResponse.couplets[0],
+          summary: "The couplet speaks of refusing heavy food.",
+        },
+      ],
+    };
+    const generate = vi.fn().mockResolvedValue({ model: "gemini-3.8-flash", response });
+
+    const res = await generatePoemTranslation(2625, { ip: "1.2.3.4", store, generate });
+    expect(res.status).toBe(200);
+    expect(res.body.units?.["0"]?.summary).toBe("The couplet speaks of refusing heavy food.");
+    const prompt = generate.mock.calls[0][0] as { user: string };
+    expect(prompt.user).toContain("persian_summary");
+    expect(prompt.user).toContain("بیت از رد کردن غذای سنگین می‌گوید.");
+    expect(prompt.user).not.toContain("هوش مصنوعی");
+  });
+
   it("generates a summary from the poem when Ganjoor has no summary", async () => {
     stubQueries(null);
     const { store } = makeStore();

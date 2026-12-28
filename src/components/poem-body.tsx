@@ -1,4 +1,7 @@
-import type { Locale } from "@/lib/i18n";
+"use client";
+
+import { useState, type MouseEvent } from "react";
+import { t, type Locale } from "@/lib/i18n";
 import { localizeDigits } from "@/lib/display";
 import type { StoredTranslationBody } from "@/lib/translations/schema";
 import type { CanonicalPoem } from "@/lib/translations/units";
@@ -44,9 +47,16 @@ function renderLine(line: string, vocabKeys: Set<string> | null) {
   });
 }
 
+function isInteractiveCoupletTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest("button, a, input, textarea, select, [data-vocab-unit], [data-vocab-key]"));
+}
+
 /**
  * Renders the canonical poem blocks as couplets with inline translations,
  * annotations as marginal notes, and vocabulary-backed words when available.
+ * Couplets with a Persian summary expand downward on click to reveal it (or
+ * its English translation when available).
  */
 export function PoemBody({
   blocks,
@@ -59,9 +69,26 @@ export function PoemBody({
   savedCoupletKeys,
   signInHref,
 }: Props) {
+  const [expandedSummaries, setExpandedSummaries] = useState<Set<string>>(() => new Set());
   let coupletOrdinal = 0;
   const vocabKeys = vocabulary ? new Set(vocabulary.map((word) => word.wordKey)) : null;
   const savedCouplets = new Set(savedCoupletKeys);
+
+  function toggleSummary(key: string) {
+    setExpandedSummaries((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function handleCoupletClick(event: MouseEvent<HTMLDivElement>, key: string) {
+    if (isInteractiveCoupletTarget(event.target)) return;
+    if (window.getSelection()?.toString()) return;
+    toggleSummary(key);
+  }
+
   return (
     <div className="prose-poem" dir="rtl" lang="fa">
       {blocks.length > 0 ? (
@@ -76,6 +103,12 @@ export function PoemBody({
           const unit = block.unit;
           const translated = translationBody?.units[unit.key];
           const isCouplet = unit.renderType === "couplet";
+          const summaryFa = isCouplet ? unit.summaryFa : null;
+          const summaryEn = translated?.summary ?? null;
+          const hasSummary = Boolean(summaryFa);
+          const isExpanded = hasSummary && expandedSummaries.has(unit.key);
+          const summaryId = `couplet-summary-${poemId}-${unit.key}`;
+          const showEnglishSummary = locale === "en" && Boolean(summaryEn);
           let numberLabel: string | undefined;
           if (isCouplet) {
             coupletOrdinal += 1;
@@ -84,8 +117,9 @@ export function PoemBody({
           return (
             <div
               key={unit.key}
-              className={isCouplet ? "poem-unit poem-couplet" : "poem-unit poem-lines-unit"}
+              className={`${isCouplet ? "poem-unit poem-couplet" : "poem-unit poem-lines-unit"}${hasSummary ? " has-summary" : ""}${isExpanded ? " summary-open" : ""}`}
               data-number={numberLabel}
+              onClick={hasSummary ? (event) => handleCoupletClick(event, unit.key) : undefined}
             >
               {isCouplet ? (
                 <>
@@ -119,6 +153,43 @@ export function PoemBody({
                     <p key={i}>{line}</p>
                   ))}
                 </div>
+              ) : null}
+              {hasSummary ? (
+                <button
+                  type="button"
+                  className="couplet-summary-toggle"
+                  aria-expanded={isExpanded}
+                  aria-controls={summaryId}
+                  aria-label={isExpanded ? t(locale, "hideCoupletSummary") : t(locale, "showCoupletSummary")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleSummary(unit.key);
+                  }}
+                >
+                  <span className="couplet-summary-toggle-motif" aria-hidden="true" />
+                  <span>{t(locale, "coupletSummary")}</span>
+                </button>
+              ) : null}
+              {hasSummary && isExpanded ? (
+                showEnglishSummary && summaryEn ? (
+                  <div id={summaryId} className="couplet-summary translatable" dir="ltr" lang="en">
+                    <p className="couplet-summary-text">{summaryEn}</p>
+                    <p className="couplet-summary-note">
+                      {t(locale, "machineTranslationLabel")} · {t(locale, "coupletSummaryFromGanjoor")}
+                    </p>
+                  </div>
+                ) : (
+                  <div id={summaryId} className="couplet-summary">
+                    <p className="couplet-summary-text couplet-summary-text-fa" dir="rtl" lang="fa">
+                      {summaryFa}
+                    </p>
+                    <p className="couplet-summary-note">
+                      {locale === "en"
+                        ? t(locale, "coupletSummaryOriginalFa")
+                        : t(locale, "coupletSummaryMachineNote")}
+                    </p>
+                  </div>
+                )
               ) : null}
             </div>
           );

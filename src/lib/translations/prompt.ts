@@ -15,6 +15,7 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
         properties: {
           key: { type: "string" },
           lines: { type: "array", items: { type: "string" } },
+          summary: { type: "string" },
         },
         required: ["key", "lines"],
       },
@@ -29,7 +30,10 @@ export function buildTranslationPrompt(poem: CanonicalPoem, context: {
   metre: string | null;
 }) {
   const glossary = filterGlossaryForText(
-    [poem.summaryInput ?? "", ...poem.units.flatMap((u) => u.lines)].join("\n"),
+    [
+      poem.summaryInput ?? "",
+      ...poem.units.flatMap((u) => [u.summaryFa ?? "", ...u.lines]),
+    ].join("\n"),
   );
 
   const summaryInstruction =
@@ -41,10 +45,12 @@ export function buildTranslationPrompt(poem: CanonicalPoem, context: {
     "You are a careful translator of classical Persian poetry into English.",
     "Rules:",
     "- Translate the verse text faithfully and idiomatically; preserve meaning, imagery, and tone.",
-    "- Write every string in `couplets[].lines` in English only (including embedded Arabic quotes, prayers, or sayings); never copy Persian or Arabic script verbatim.",
+    "- Write every string in `couplets[].lines` and `couplets[].summary` in English only (including embedded Arabic quotes, prayers, or sayings); never copy Persian or Arabic script verbatim.",
     "- Do not add footnotes, explanations, introductions, or moralizing.",
     "- Keep the exact number of units and exact line count within each unit.",
     "- Return every unit key exactly as provided, in the same order.",
+    "- Units may include a field `persian_summary`, the Persian summary of that couplet. Use it as context to translate the couplet itself more accurately, but translate only the verse lines into `lines`.",
+    "- For every unit that has `persian_summary`, return a concise, faithful English translation of that summary in that unit's `summary` field. Omit `summary` for units without `persian_summary`.",
     "- Do not translate titles, metres, or editorial comments; they are not part of your output.",
     "- Proper names and Sufi terms should follow the supplied glossary where applicable.",
     "- Output valid JSON only, matching the requested schema.",
@@ -61,10 +67,18 @@ export function buildTranslationPrompt(poem: CanonicalPoem, context: {
     summaryInstruction,
     poem.summaryInput ? `\npersian_summary:\n${poem.summaryInput}` : "",
     "",
-    "Translate these verse units (JSON array of { key, lines }):",
-    JSON.stringify(poem.units.map((u) => ({ key: u.key, lines: u.lines })), null, 2),
+    "Translate these verse units (JSON array of { key, lines, persian_summary? }):",
+    JSON.stringify(
+      poem.units.map((u) => ({
+        key: u.key,
+        lines: u.lines,
+        ...(u.summaryFa ? { persian_summary: u.summaryFa } : {}),
+      })),
+      null,
+      2,
+    ),
     "",
-    "Return JSON with `summary` (string) and `couplets` (array of { key, lines } with one entry per input unit).",
+    "Return JSON with `summary` (string) and `couplets` (array of { key, lines, summary? } with one entry per input unit; include `summary` exactly for units that supplied `persian_summary`).",
   ].filter((part) => part !== "").join("\n");
 
   return { system, user, promptVersion: PROMPT_VERSION, glossaryVersion: GLOSSARY_VERSION };

@@ -1,140 +1,92 @@
-# Khazin-e-Farci: progress handoff
+# PROGRESS: Persian couplet summaries integration
 
-Source: session `ses_d4e15d457ffegMmGuhxmHqb02M` ("Unslop audit and visual direction"), 26 Dec 2026, plus the earlier repo `PROGRESS.md` (25 Dec session) as quoted in that log. Written from the log, **not from a fresh look at the repo**. This replaces the earlier `PROGRESS.md`.
+Handoff from session `ses_d41e0ec23ffeBme0LYpJ8S5ewn` (12/29/2026). This is based on the session log only. The repository itself was not inspected while writing it, so confirm with `git status` and `git diff` before continuing.
 
-## 0. Read first
+**Status: all three requested features are implemented. Some verification and the wrap-up remain.**
 
-- Repo: `/home/sajawal/Documents/coding/web/khazin-e-farci`
-- Read `AGENTS.md` (its full text does not appear in this log). Rules the agent applied: no dead code, don't weaken tests to make them pass, files of about 300 lines, stop only dev servers you started. Next 16 docs are in `node_modules/next/dist/docs/`.
-- **All work from the 26 Dec session is uncommitted.** Run `git status` and `git diff` first. Last commit seen: `734395f design overhaul`.
-- Last checks: `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test` (19 files, 110 tests) all passed. **`pnpm build` has never been run.**
-- **Security:** the 25 Dec handoff says `.env.local` values, including Gemini and Typesense keys, were printed into that session's log. Nothing shows they were rotated.
+Repo: `/home/sajawal/Documents/coding/web/khazin-e-farci` (Next.js, Postgres, Drizzle, Gemini, Vitest, pnpm).
 
-## 1. Project facts
+> The repo already had its own `PROGRESS.md` (dated Dec 27) before this session. Do not overwrite it with this file without reading and merging it.
 
-- A Persian poetry library. Next 16.5.3 (`cacheComponents`, `partialPrefetching`), React 19.3.1, Tailwind 4, Drizzle + Postgres, Typesense, pnpm, Vitest.
-- Containers: `khazin-e-farci-postgres-1`, `khazin-e-farci-typesense-1`.
-- Data: 248 poets, 140,064 poems, about 3.18M verses, few cached translations.
-- Routes: `/[lang]` for `fa`, `ur`, `en`. Translation and vocabulary generation are `/en` only.
-- CSS: `src/app/styles/{tokens,base,shell,editorial,reader}.css`, imported by `globals.css`.
-- Copy: `src/lib/messages/{en,fa,ur}.ts` (a test requires matching keys). Helpers in `src/lib/{i18n,display,directory,editorial}.ts`.
+## 1. The request
 
-## 2. History
+1. Import the Persian couplet summaries from `ganjoor-data` into the database, for every couplet that has one.
+2. Give those summaries to the translation model for better translations, and also return English translations of the summaries.
+3. Show a summary by clicking a couplet, which expands downward.
 
-1. **Before this session (25 Dec):** "Persian Literary Sanctuary" redesign: warm paper, manuscript motifs, three script systems, light and dark themes. Committed as `design overhaul`.
-2. **Phase 1, unslop polish:** user asked to audit, set a visual direction, then improve the whole app.
-3. **Phase 2, user's new requirements:** plan in detail, then implement. **Where they conflict, phase 2 wins.**
+The user also asked for a thorough plan, follow-up questions on gaps, full execution, testing, and compliance with `AGENTS.md`. **Read `AGENTS.md` first.**
 
-### Phase 1 changes still in effect
+### User's decisions (already answered, do not re-ask)
 
-- Removed radial paper washes, uppercase tracked English labels and CSS italics.
-- Lighter heading weights, spacing on a 4px scale, shared easing and duration tokens, better contrast for faint text.
-- Poet page plate sized and centered; poets index header got a two-column plate layout.
-- Restored birth and death places in the poets directory, isolated with `<bdi>`.
-- Fixed duplicate category breadcrumb, corrupted Urdu plate caption and the Shahnameh caption.
-- Shortened search placeholders, removed the hero title's period, hid unknown centuries on home, changed the fa/ur century field label to `دوره` / `عہد`.
-- Motif stroke width unified to 1.25.
+| Question | Answer |
+|---|---|
+| Old cached translations | Bump version and regenerate on demand |
+| `/en` before a translation exists | English summary if ready, else Persian |
+| `هوش مصنوعی:` prefix on summaries | Strip for display and translation, keep the raw database value |
 
-## 3. Phase 2 requirements (user's brief)
+## 2. What has been done
 
-- Fonts: Persian **Vazirmatn**, English **Roboto**.
-- Make everything a little bigger.
-- Dark mode only.
-- Remove all redundant text and elements, including labels that just announce the heading below.
-- No underlines on interactive text; one consistent design scheme.
-- No random lines or dashes as filler.
-- A brighter, punchier accent for primary buttons and highlights.
-- Follow `AGENTS.md`.
+### Requirement 1: import (no code change needed)
+- The existing importer (`src/lib/import/import-ganjoor.ts`) already writes `CoupletSummary` to `verses.couplet_summary_fa`.
+- The local database was already populated: 1,612,750 non-empty summaries, the same count as in the source JSON. 140,064 poems, 3,178,766 verses.
+- In the sample inspected, the summary sits on the first line (`Right`) of each couplet.
+- 1,587,828 of the summaries start with `هوش مصنوعی:`.
+- **Do not re-run the full import to "complete" this step.** It clears content tables with cascades, which could delete user data such as saved poems.
 
-## 4. Phase 2: what was implemented
+### Requirement 2: translation pipeline
+- New `src/lib/summaries.ts`: `normalizePersianSummary()` strips the AI prefix and returns `null` if nothing is left.
+- `translations/config.ts`: added `POEM_TRANSLATION_SCHEMA_VERSION = 2`; `PROMPT_VERSION` is now `khazin-en-v2`. `TRANSLATION_SCHEMA_VERSION` stays `1` because poet descriptions use it.
+- `translations/units.ts`: each unit has `summaryFa`. It is part of the source hash. The poem-level summary is normalized too. Eligibility counts couplet summary length against the character limit, while `totalChars` is unchanged so vocabulary eligibility is not affected.
+- `translations/prompt.ts`: sends `persian_summary` per unit and asks for an English `summary`. The response JSON schema has an optional `summary`.
+- `translations/schema.ts` and `validate.ts`: a unit with a Persian summary must get a non-empty English one that is not in Persian script. It is stored in `body_json.units[key].summary`. No database migration.
 
-**Type and scale**
+### Requirement 3: UI
+- `components/poem-body.tsx` is now a client component. Couplets with a summary expand on click and also have a toggle button with `aria-expanded`. Clicks on buttons, links and vocabulary words do not toggle. Selecting text does not toggle either.
+- `/fa` shows the Persian summary. `/en` shows the English one, or Persian with an "untranslated" note. The English panel is hidden when the Translation toggle is off.
+- `app/styles/reader.css`: styles for the toggle and panel.
+- `lib/messages/en.ts` and `fa.ts`: new couplet summary labels, including machine-generated notes.
+- `poem-view.tsx`: the poem-level summary is shown without the AI prefix.
 
-- `[lang]/layout.tsx` loads Vazirmatn, Roboto, Noto Nastaliq Urdu, Noto Naskh Arabic. Amiri, Cormorant Garamond and Spectral are gone.
-- Persian source text uses Vazirmatn in every locale. Urdu fonts unchanged.
-- Root `font-size: 106.25%` (17px).
+### Tests
+- Added `tests/summaries.test.ts`; extended `translation-units`, `translation-service` and `ganjoor-types` tests.
+- Last run: `pnpm exec tsc --noEmit` passed, `pnpm test` passed 150/150 in 26 files, `pnpm lint` had 0 errors and 3 warnings (unused variables in `[lang]/page.tsx` and `[lang]/poets/page.tsx`, files this session did not edit).
 
-**Dark only**
+### Browser checks (Playwright MCP, poem `/poets/khayyam/robaee/sh1`, id 1119)
+- `/fa` desktop: couplet expands.
+- `/en` desktop: Persian fallback appeared; a real Gemini generation then returned line translations and English couplet summaries.
+- `/en` desktop: toggle buttons open and close, turning Translation off hides the panel, clicking a vocabulary word opens the popover without expanding.
+- `/fa` at 390×844: couplet expands, no horizontal overflow, no console errors.
 
-- Deleted `src/components/theme-toggle.tsx`, the pre-paint theme script, the light palette and `toggleTheme`.
-
-**Tokens** (renamed: pomegranate → accent, brass → pop, garden → support)
-
-| Token                                         | Value                             |
-| --------------------------------------------- | --------------------------------- |
-| `--paper` / `--paper-deep` / `--surface`      | `#171310` / `#1d1713` / `#201a15` |
-| `--ink`                                       | `#f2e8d8`                         |
-| `--accent` / `--accent-bright` (hover, focus) | `#ff6b4a` / `#ff9278`             |
-| `--on-accent`                                 | `#1a0f0b`                         |
-| `--pop` / `--support`                         | `#ffcc66` / `#74d6a8`             |
-| `--radius-control`                            | `2px`                             |
-
-**Interaction scheme**
-
-- No underlines at rest or hover. Hover changes color.
-- Active nav and language: accent color plus weight.
-- Primary buttons: solid accent with dark text.
-
-**Removed**
-
-- Kickers, section and page ledes, search prompt and scope note.
-- Visible search field labels (now `sr-only`).
-- Featured roster on the poets index (home keeps its own).
-- Footer brand block, "Colophon" heading and ornaments; header sub-brand.
-- Current-page breadcrumb item, "Poet" byline label, duplicate life line on poet page.
-- Duplicate catalogue record and "Reading notes" label in the poem sidebar.
-- Empty translation and vocabulary placeholder sections under poems.
-- Rosette marks on content, rule ornaments, dotted leaders, header double line, inner frames, accent side stripes.
-- Unused message keys and dead CSS from the above.
-
-**Kept on purpose**
-
-- List and table row separators, control borders, manuscript plates and corner ornaments.
-- Verse numbers, poem meta labels, data credits and license attribution.
-- `brandColophon` and `poetsDirectoryLead`: no longer shown in the UI, but `tests/i18n.test.ts` asserts them.
-- `fromPoetVerse`, now the poet sample's `aria-label`.
-
-## 5. Verification
-
-- Playwright on fa/ur/en, desktop and mobile: home, poets, poet, poem, category, search, century. Reported no horizontal overflow, no console errors, correct fonts, no underlined links.
-- Also checked: language switching, search, text size controls, translation toggles, hover states.
-- Not shown as tested in phase 2: production build, live translation/vocabulary generation, 404 and loading states, keyboard and focus order, reduced motion, a full contrast audit.
-
-## 6. Open items
-
-1. Run `pnpm build` and fix anything it finds.
-2. Review the diff, then commit if the owner approves.
-3. Check an `/en` poem that is ineligible for both translation and vocabulary. The under-poem notes were removed, so it may give no explanation.
-4. Generate a translation and vocabulary once end to end.
-5. On screens of 980px and below, the sidebar sits above the poem. Confirm the owner wants that.
-6. Have a native reader review the fa and ur strings.
-7. Large categories render every poem (one was about 270,000px tall on mobile). Pagination would be new behavior.
-8. Some CSS and page files exceed the size guideline and could be split.
-9. From the old handoff, no clear resolution seen: Urdu plate caption year range may display reversed (bidi); `fullTitleFa` is not shown on the poem page.
-
-## 7. Decisions to keep
-
-- Never letter-space or uppercase Arabic-script text.
-- Poem titles and source text keep `lang="fa" dir="rtl"`, so they right-align on `/en` by design.
-- Show only source data; don't derive missing dates.
-- Use logical CSS properties. Plate corner ornaments deliberately use physical ones.
-- Don't hotlink Ganjoor poet images. Use only sourced manuscript images.
-
-## 8. Reference
-
-**Manuscript images** (Cleveland Museum of Art, CC0), in `public/manuscripts/` with `CREDITS.md`:
-
-| File                        | Accession  |
-| --------------------------- | ---------- |
-| `khamsa-khusrau-shirin.jpg` | 1947.500.b |
-| `shahnameh-rustam.jpg`      | 1988.96    |
-| `calligraphy-couplets.jpg`  | 1944.494.a |
-
-**Test URLs:** `/fa`, `/ur`, `/en`, `/fa/poets`, `/fa/poets/hafez`, `/ur/poets/iqbal`, `/fa/poets/hafez/ghazal`, `/en/poets/hafez/ghazal/sh1`, `/en/poets/moulavi/shams/ghazalsh/sh1` (cached translation), `/fa/search?q=عشق`, `/fa/poets/by-century/8`
-
-**Environment**
-
-- A dev server on port 3000, started in an earlier session, was left running.
+### Side effects
+- Poem 1119's stored translation was regenerated under v2 in the local database.
+- Other v1 translations (57 were `ready` before that regeneration, including 1119) now count as stale and regenerate on demand. This is intended.
+- No commit was made in the session.
 - Screenshots are in `.playwright-mcp/`.
-- Reader text size is stored in `localStorage` as `khazin-reader-size` (0 to 4, default 2).
-- The audit method is from the `unslop` skill by Damir Sokolovsky (CC BY 4.0), at `~/.agents/skills/unslop/`.
+
+## 3. What is left
+
+The session stopped right after opening the mobile screenshot of the expanded summary, with no conclusion on it and no final report. The session did not record a plan for the items below; the "how" is suggested.
+
+- [ ] **Judge the mobile layout.** Open `.playwright-mcp/fa-couplet-mobile-summary.png` and check spacing, RTL alignment and the toggle's position.
+- [ ] **Check `/en` on mobile.** Use the same poem at 390×844. It now has a v2 translation, so no new generation is needed.
+- [ ] **Test the keyboard.** Tab to the toggle, press Enter and Space, and confirm focus is visible. This was never exercised.
+- [ ] **Run `pnpm build`.** It was never run. A dev server was already on port 3000; leave the user's process alone unless they agree.
+- [ ] **Inspect the 24,922 summaries without the exact prefix.** They may have no prefix or a variant the regex misses:
+  ```sql
+  select left(couplet_summary_fa, 40), count(*)
+  from verses
+  where btrim(couplet_summary_fa) <> ''
+    and couplet_summary_fa not like 'هوش مصنوعی:%'
+  group by 1 order by 2 desc limit 30;
+  ```
+  If there are variants, extend `GANJOOR_AI_PREFIX` in `src/lib/summaries.ts` and add a test.
+- [ ] **Check the docs rules.** See whether `AGENTS.md` requires updates to `README.md` or `PROGRESS.md`. Neither was edited.
+- [ ] **Report to the user**, covering sections 2 and 4.
+
+After any code change, run `pnpm exec tsc --noEmit && pnpm test && pnpm lint`.
+
+## 4. Behaviour to know about
+
+- **Vocabulary words take priority over expansion.** On pages with vocabulary, most of the couplet is clickable words, so users expand with the toggle button or the space around the words. Tell the user, since they asked for expansion by clicking the couplet.
+- **Only couplet units expand.** Prose units still send their summaries to the model but show no toggle.
+- **One unexplained test result.** A Playwright click at position (4, 4) of a couplet on `/en` did not expand it, while a direct DOM click did. It may have landed on a word, but this was not confirmed. Try clicking blank space by hand.

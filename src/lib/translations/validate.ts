@@ -1,6 +1,6 @@
 import { TranslationGenerationError } from "./gemini";
 import type { GeminiTranslationResponse, StoredTranslationBody } from "./schema";
-import { TRANSLATION_SCHEMA_VERSION } from "./config";
+import { POEM_TRANSLATION_SCHEMA_VERSION } from "./config";
 import type { CanonicalPoem } from "./units";
 
 const PERSIAN_SCRIPT = /[\u0600-\u06FF]/;
@@ -12,14 +12,14 @@ export function validateGeminiTranslation(
   const expectedKeys = poem.units.map((u) => u.key);
   const expectedSet = new Set(expectedKeys);
   const seen = new Set<string>();
-  const byKey = new Map<string, string[]>();
+  const byKey = new Map<string, GeminiTranslationResponse["couplets"][number]>();
 
   for (const item of response.couplets) {
     if (!expectedSet.has(item.key) || seen.has(item.key)) {
       throw new TranslationGenerationError("couplet_key_mismatch", "Model returned unexpected or duplicate unit keys");
     }
     seen.add(item.key);
-    byKey.set(item.key, item.lines);
+    byKey.set(item.key, item);
   }
 
   if (seen.size !== expectedSet.size) {
@@ -31,7 +31,8 @@ export function validateGeminiTranslation(
   let totalLines = 0;
 
   for (const unit of poem.units) {
-    const lines = byKey.get(unit.key)!;
+    const item = byKey.get(unit.key)!;
+    const lines = item.lines;
     if (lines.length !== unit.lines.length) {
       throw new TranslationGenerationError("line_count_mismatch", `Line count mismatch for unit ${unit.key}`);
     }
@@ -43,7 +44,27 @@ export function validateGeminiTranslation(
       const trimmed = lines[i].trim();
       if (trimmed === unit.lines[i].trim() || PERSIAN_SCRIPT.test(trimmed)) persianLines++;
     }
-    units[unit.key] = { lines: lines.map((l) => l.trim()) };
+
+    let summary: string | undefined;
+    if (unit.summaryFa) {
+      const rawSummary = item.summary?.trim();
+      if (!rawSummary) {
+        throw new TranslationGenerationError(
+          "missing_couplet_summary",
+          `Model did not translate the summary for unit ${unit.key}`,
+        );
+      }
+      if (rawSummary === unit.summaryFa || PERSIAN_SCRIPT.test(rawSummary)) {
+        throw new TranslationGenerationError(
+          "untranslated_summary",
+          `Summary for unit ${unit.key} appears untranslated`,
+        );
+      }
+      summary = rawSummary;
+    }
+
+    const storedLines = lines.map((l) => l.trim());
+    units[unit.key] = summary ? { lines: storedLines, summary } : { lines: storedLines };
   }
 
   // Guard against echoing the Persian source back as the "translation".
@@ -57,7 +78,7 @@ export function validateGeminiTranslation(
   }
 
   return {
-    schemaVersion: TRANSLATION_SCHEMA_VERSION,
+    schemaVersion: POEM_TRANSLATION_SCHEMA_VERSION,
     summary: response.summary.trim(),
     summarySource: poem.summarySource,
     units,
@@ -70,7 +91,7 @@ export function validateStoredTranslation(
 ): StoredTranslationBody | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Partial<StoredTranslationBody>;
-  if (b.schemaVersion !== TRANSLATION_SCHEMA_VERSION) return null;
+  if (b.schemaVersion !== POEM_TRANSLATION_SCHEMA_VERSION) return null;
   if (typeof b.summary !== "string" || !b.summary.trim()) return null;
   if (b.summarySource !== poem.summarySource) return null;
   if (!b.units || typeof b.units !== "object") return null;
@@ -84,6 +105,10 @@ export function validateStoredTranslation(
     if (!translated || !Array.isArray(translated.lines)) return null;
     if (translated.lines.length !== unit.lines.length) return null;
     if (translated.lines.some((l) => typeof l !== "string" || !l.trim())) return null;
+    if (unit.summaryFa !== null) {
+      if (typeof translated.summary !== "string" || !translated.summary.trim()) return null;
+      if (PERSIAN_SCRIPT.test(translated.summary)) return null;
+    }
   }
   return b as StoredTranslationBody;
 }

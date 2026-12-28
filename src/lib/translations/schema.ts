@@ -10,6 +10,7 @@ export const GeminiTranslationResponseSchema = z.object({
     z.object({
       key: z.string().trim().min(1),
       lines: z.array(z.string().trim().min(1)).min(1),
+      summary: z.string().trim().max(3000).optional(),
     }),
   ).min(1),
 });
@@ -17,6 +18,7 @@ export type GeminiTranslationResponse = z.infer<typeof GeminiTranslationResponse
 
 export const StoredTranslationUnitSchema = z.object({
   lines: z.array(z.string().trim().min(1)).min(1),
+  summary: z.string().trim().min(1).max(3000).optional(),
 });
 
 export const StoredTranslationBodySchema = z.object({

@@ -27,11 +27,12 @@ describe("ganjoor schema parsing", () => {
   it("accepts comment/non-couplet verses without CoupletIndex", () => {
     const sample = fx("poem.sample.json");
     sample.Verses = [
-      { VOrder: 1, Position: "Right", Text: "اول", CoupletIndex: 0 },
+      { VOrder: 1, Position: "Right", Text: "اول", CoupletIndex: 0, CoupletSummary: "هوش مصنوعی: خلاصهٔ بیت" },
       { VOrder: 2, Position: "Left", Text: "دوم", CoupletIndex: 0 },
       { VOrder: 3, Position: "Comment", Text: "نظم" },
     ];
     const p = PoemSchema.parse(sample);
     expect(p.Verses[2].CoupletIndex).toBeUndefined();
+    expect(p.Verses[0].CoupletSummary).toBe("هوش مصنوعی: خلاصهٔ بیت");
   });
 });

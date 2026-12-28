@@ -1,7 +1,9 @@
 export const TRANSLATION_LOCALE = "en" as const;
 export const TRANSLATION_PROVIDER = "gemini" as const;
+// Shared by poet-description bodies; poem translations version separately.
 export const TRANSLATION_SCHEMA_VERSION = 1;
-export const PROMPT_VERSION = "khazin-en-v1";
+export const POEM_TRANSLATION_SCHEMA_VERSION = 2;
+export const PROMPT_VERSION = "khazin-en-v2";
 export const GLOSSARY_VERSION = "khazin-glossary-v1";
 
 function intEnv(name: string, fallback: number, min = 1): number {

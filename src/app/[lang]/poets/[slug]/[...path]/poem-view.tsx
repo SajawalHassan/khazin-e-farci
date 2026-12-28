@@ -30,6 +30,7 @@ import { getVocabularyConfig, getVocabularyMethodologyHash, VOCAB_LOCALE } from 
 import { checkVocabularyEligibility, extractPoemVocabulary } from "@/lib/vocab/extract";
 import { displayablePoemVocabulary } from "@/lib/vocab/service";
 import { pgVocabularyStore } from "@/lib/vocab/store";
+import { normalizePersianSummary } from "@/lib/summaries";
 
 export type PoemViewProps = {
   lang: Locale;
@@ -89,6 +90,7 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
   const poemFormat = formatPoemFormat(poem.format, lang);
   const coupletCount = poem.coupletsCount;
 
+  const poemSummaryFa = normalizePersianSummary(poem.poemSummaryFa);
   const summaryBlock = translationBody ? (
     <div className="summary-block translatable" dir="ltr" lang="en">
       <p className="summary-text">{translationBody.summary}</p>
@@ -102,9 +104,9 @@ async function PoemViewContent({ lang, poet, poem }: PoemViewProps) {
         )}
       </p>
     </div>
-  ) : poem.poemSummaryFa ? (
+  ) : poemSummaryFa ? (
     <div className="summary-block">
-      <p className="fa-prose summary-fa" dir="rtl" lang="fa">{poem.poemSummaryFa}</p>
+      <p className="fa-prose summary-fa" dir="rtl" lang="fa">{poemSummaryFa}</p>
       {lang === "en" ? <p className="micro-note">{t(lang, "summaryOriginalFa")}</p> : null}
     </div>
   ) : null;
