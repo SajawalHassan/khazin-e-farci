@@ -18,6 +18,12 @@ function NavFallback({ lang }: { lang: Locale }) {
       <Link href={`/${lang}/search`} className="site-nav-link">
         {t(lang, "search")}
       </Link>
+      <Link href={`/${lang}/community`} className="site-nav-link">
+        {t(lang, "community")}
+      </Link>
+      <Link href={`/${lang}/submit`} className="site-nav-link">
+        {t(lang, "submitTranslation")}
+      </Link>
     </nav>
   );
 }

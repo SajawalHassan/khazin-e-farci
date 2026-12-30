@@ -17,6 +17,22 @@ export type RateLimitStore = {
   ): Promise<RateLimitState | null>;
 };
 
+export type CreditRateLimitStore = RateLimitStore & {
+  consumeRateLimitCost(
+    bucketType: RateLimitBucketType,
+    bucketKey: string,
+    windowMs: number,
+    limit: number,
+    cost: number,
+  ): Promise<boolean>;
+  refundRateLimit(
+    bucketType: RateLimitBucketType,
+    bucketKey: string,
+    windowMs: number,
+    cost: number,
+  ): Promise<void>;
+};
+
 export type RateLimitOptions = {
   ip?: string;
   userId?: string;
@@ -130,6 +146,130 @@ export async function readTranslationQuota(
  * Anonymous requests are keyed by IP; signed-in requests are keyed by user ID.
  * Per-minute and daily windows are fixed buckets (UTC day for the daily limit).
  */
+export type CreditDecision = {
+  allowed: boolean;
+  error?: "rate_limit_exceeded" | "insufficient_credits";
+  limitWindow?: LimitWindow;
+  retryAfterSeconds?: number;
+  quota: TranslationQuota;
+};
+
+async function consumeMinuteAttempt(
+  store: RateLimitStore,
+  buckets: ReturnType<typeof buildBuckets>,
+  nowMs: number,
+): Promise<CreditDecision | null> {
+  const minuteAllowed = await store.consumeRateLimit(
+    buckets.minuteBucket.type,
+    buckets.minuteBucket.key,
+    buckets.config.minuteWindowMs,
+    buckets.minuteLimit,
+  );
+  if (minuteAllowed) return null;
+  return {
+    allowed: false,
+    error: "rate_limit_exceeded",
+    limitWindow: "minute",
+    retryAfterSeconds: Math.max(1, Math.ceil((nextMinute(nowMs) - nowMs) / 1000)),
+    quota: await quotaFromBuckets(store, buckets),
+  };
+}
+
+/**
+ * Consumes one submission attempt against the per-minute gate (no daily credits).
+ * Used when a photo draft's translation credits were already paid at transcription.
+ */
+export async function consumeCustomSubmissionAttempt(
+  store: RateLimitStore,
+  opts: RateLimitOptions = {},
+): Promise<CreditDecision> {
+  const nowMs = (opts.now ?? Date.now)();
+  const buckets = buildBuckets(opts, nowMs);
+  const minuteDenied = await consumeMinuteAttempt(store, buckets, nowMs);
+  if (minuteDenied) return minuteDenied;
+  return { allowed: true, quota: await quotaFromBuckets(store, buckets) };
+}
+
+/**
+ * Consumes one submission attempt plus `cost` daily/global translation credits.
+ * A denied daily/global charge is not recorded; a global denial refunds the daily charge.
+ */
+export async function consumeCustomSubmissionCredits(
+  store: CreditRateLimitStore,
+  opts: RateLimitOptions,
+  cost: number,
+): Promise<CreditDecision> {
+  const nowMs = (opts.now ?? Date.now)();
+  const buckets = buildBuckets(opts, nowMs);
+  const minuteDenied = await consumeMinuteAttempt(store, buckets, nowMs);
+  if (minuteDenied) return minuteDenied;
+
+  const dayAllowed = await store.consumeRateLimitCost(
+    buckets.dayBucket.type,
+    buckets.dayBucket.key,
+    buckets.config.globalWindowMs,
+    buckets.dailyLimit,
+    cost,
+  );
+  if (!dayAllowed) {
+    return {
+      allowed: false,
+      error: "insufficient_credits",
+      limitWindow: "day",
+      retryAfterSeconds: Math.max(1, Math.ceil((nextUtcMidnight(nowMs) - nowMs) / 1000)),
+      quota: await quotaFromBuckets(store, buckets),
+    };
+  }
+
+  const globalAllowed = await store.consumeRateLimitCost(
+    buckets.globalBucket.type,
+    buckets.globalBucket.key,
+    buckets.config.globalWindowMs,
+    buckets.config.globalDailyLimit,
+    cost,
+  );
+  if (!globalAllowed) {
+    await store.refundRateLimit(
+      buckets.dayBucket.type,
+      buckets.dayBucket.key,
+      buckets.config.globalWindowMs,
+      cost,
+    );
+    return {
+      allowed: false,
+      error: "rate_limit_exceeded",
+      limitWindow: "day",
+      retryAfterSeconds: Math.max(1, Math.ceil((nextUtcMidnight(nowMs) - nowMs) / 1000)),
+      quota: await quotaFromBuckets(store, buckets),
+    };
+  }
+
+  return { allowed: true, quota: await quotaFromBuckets(store, buckets) };
+}
+
+/** Refunds daily/global credits after a technical failure; the minute attempt stays consumed. */
+export async function refundCustomSubmissionCredits(
+  store: CreditRateLimitStore,
+  opts: RateLimitOptions,
+  cost: number,
+): Promise<TranslationQuota> {
+  const nowMs = (opts.now ?? Date.now)();
+  const buckets = buildBuckets(opts, nowMs);
+  await store.refundRateLimit(
+    buckets.dayBucket.type,
+    buckets.dayBucket.key,
+    buckets.config.globalWindowMs,
+    cost,
+  );
+  await store.refundRateLimit(
+    buckets.globalBucket.type,
+    buckets.globalBucket.key,
+    buckets.config.globalWindowMs,
+    cost,
+  );
+  return quotaFromBuckets(store, buckets);
+}
+
 export async function consumeTranslationRateLimit(
   store: RateLimitStore,
   opts: RateLimitOptions = {},

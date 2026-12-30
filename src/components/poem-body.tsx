@@ -15,7 +15,7 @@ type Props = {
   sections: Array<{ plainTextFa: string | null }>;
   locale: Locale;
   vocabulary: VocabularyWordView[] | null;
-  poemId: number;
+  poemId: number | string;
   signedIn: boolean;
   savedCoupletKeys: string[];
   signInHref: string;
@@ -130,7 +130,7 @@ export function PoemBody({
                       </div>
                     ))}
                   </div>
-                  {signedIn ? (
+                  {signedIn && typeof poemId === "number" ? (
                     <CoupletSaveButton
                       lang={locale}
                       poemId={poemId}

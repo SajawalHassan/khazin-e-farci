@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { RouteLoading } from "@/components/route-loading";
 import { getViewer } from "@/lib/auth/session";
+import { viewerIsAdmin } from "@/lib/auth/admin";
+import { getOwnerSubmissions } from "@/lib/community/queries";
 import { getPoemNotes, getSavedCouplets, getSavedPoems } from "@/lib/account/queries";
 import { isLocale, t, type Locale } from "@/lib/i18n";
 import { ProfileView } from "./profile-view";
@@ -32,10 +34,11 @@ async function ProfileContent({ params }: { params: PageProps<"/[lang]/profile">
   if (!viewer) {
     redirect(`/${lang}/signin?next=${encodeURIComponent(`/${lang}/profile`)}`);
   }
-  const [savedPoems, savedCouplets, notes] = await Promise.all([
+  const [savedPoems, savedCouplets, notes, submissions] = await Promise.all([
     getSavedPoems(viewer.userId),
     getSavedCouplets(viewer.userId),
     getPoemNotes(viewer.userId),
+    getOwnerSubmissions(viewer.userId),
   ]);
   return (
     <ProfileView
@@ -44,6 +47,8 @@ async function ProfileContent({ params }: { params: PageProps<"/[lang]/profile">
       savedPoems={savedPoems}
       savedCouplets={savedCouplets}
       notes={notes}
+      submissions={submissions}
+      isAdmin={viewerIsAdmin(viewer)}
     />
   );
 }

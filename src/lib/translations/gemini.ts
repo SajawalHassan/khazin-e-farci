@@ -32,6 +32,11 @@ export class TranslationGenerationError extends Error {
   }
 }
 
+export type InlineImage = {
+  mimeType: string;
+  data: string;
+};
+
 export type ModelCallInput = {
   model: string;
   system: string;
@@ -39,6 +44,7 @@ export type ModelCallInput = {
   timeoutMs: number;
   structured: boolean;
   jsonSchema?: unknown;
+  inlineImage?: InlineImage;
 };
 
 export async function callGeminiModel(input: ModelCallInput): Promise<unknown> {
@@ -52,7 +58,17 @@ export async function callGeminiModel(input: ModelCallInput): Promise<unknown> {
   try {
     const res = await ai.models.generateContent({
       model: input.model,
-      contents: input.user,
+      contents: input.inlineImage
+        ? [
+            { text: input.user },
+            {
+              inlineData: {
+                mimeType: input.inlineImage.mimeType,
+                data: input.inlineImage.data,
+              },
+            },
+          ]
+        : input.user,
       config: {
         systemInstruction: input.system,
         temperature: 0.2,
@@ -116,6 +132,7 @@ export async function generateTranslationWithFallback<T = GeminiTranslationRespo
     responseSchema?: z.ZodType<T>;
     jsonSchema?: unknown;
     validate?: (parsed: T) => R;
+    inlineImage?: InlineImage;
   },
   deps: GeneratorDeps = {},
 ): Promise<{ model: string; response: R }> {
@@ -168,6 +185,7 @@ export async function generateTranslationWithFallback<T = GeminiTranslationRespo
             timeoutMs,
             structured,
             jsonSchema: input.jsonSchema,
+            inlineImage: input.inlineImage,
           });
           const response = responseSchema.safeParse(parsed);
           if (!response.success) {

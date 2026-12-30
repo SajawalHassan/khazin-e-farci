@@ -87,7 +87,7 @@ export function buildDictionaryPrompt(
   ].filter(Boolean).join("\n");
 
   const user = [
-    `Poet: ${context.poetNameFa}`,
+    ...(context.poetNameFa ? [`Poet: ${context.poetNameFa}`] : []),
     `Poem title (context only, do not translate): ${context.titleFa}`,
     "",
     "Provide general dictionary entries for these normalized Persian words (JSON array of { wordKey, surface, contextExcerpt }):",
@@ -120,7 +120,7 @@ export function buildContextualPrompt(
   ].join("\n");
 
   const user = [
-    `Poet: ${context.poetNameFa}`,
+    ...(context.poetNameFa ? [`Poet: ${context.poetNameFa}`] : []),
     `Poem title (context only, do not translate): ${context.titleFa}`,
     "",
     "General dictionary meanings (read-only) and poem context:",
