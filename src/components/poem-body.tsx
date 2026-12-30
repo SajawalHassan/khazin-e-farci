@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useState } from "react";
 import { t, type Locale } from "@/lib/i18n";
 import { localizeDigits } from "@/lib/display";
 import type { StoredTranslationBody } from "@/lib/translations/schema";
@@ -26,11 +26,7 @@ function renderLine(line: string, vocabKeys: Set<string> | null) {
   return groupVocabularyLine(line, vocabKeys).map((group, index) => {
     if (group.type === "text") return group.text;
     return (
-      <span
-        key={`${group.wordKey}-${index}`}
-        className="vocab-unit"
-        data-vocab-unit={group.wordKey}
-      >
+      <span key={`${group.wordKey}-${index}`} className="vocab-unit" data-vocab-unit={group.wordKey}>
         {group.prefix}
         <button
           type="button"
@@ -47,16 +43,11 @@ function renderLine(line: string, vocabKeys: Set<string> | null) {
   });
 }
 
-function isInteractiveCoupletTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return Boolean(target.closest("button, a, input, textarea, select, [data-vocab-unit], [data-vocab-key]"));
-}
-
 /**
  * Renders the canonical poem blocks as couplets with inline translations,
  * annotations as marginal notes, and vocabulary-backed words when available.
- * Couplets with a Persian summary expand downward on click to reveal it (or
- * its English translation when available).
+ * Couplets with a Persian summary can be expanded only via the explicit
+ * couplet summary button.
  */
 export function PoemBody({
   blocks,
@@ -81,12 +72,6 @@ export function PoemBody({
       else next.add(key);
       return next;
     });
-  }
-
-  function handleCoupletClick(event: MouseEvent<HTMLDivElement>, key: string) {
-    if (isInteractiveCoupletTarget(event.target)) return;
-    if (window.getSelection()?.toString()) return;
-    toggleSummary(key);
   }
 
   return (
@@ -119,7 +104,6 @@ export function PoemBody({
               key={unit.key}
               className={`${isCouplet ? "poem-unit poem-couplet" : "poem-unit poem-lines-unit"}${hasSummary ? " has-summary" : ""}${isExpanded ? " summary-open" : ""}`}
               data-number={numberLabel}
-              onClick={hasSummary ? (event) => handleCoupletClick(event, unit.key) : undefined}
             >
               {isCouplet ? (
                 <>
@@ -184,9 +168,7 @@ export function PoemBody({
                       {summaryFa}
                     </p>
                     <p className="couplet-summary-note">
-                      {locale === "en"
-                        ? t(locale, "coupletSummaryOriginalFa")
-                        : t(locale, "coupletSummaryMachineNote")}
+                      {locale === "en" ? t(locale, "coupletSummaryOriginalFa") : t(locale, "coupletSummaryMachineNote")}
                     </p>
                   </div>
                 )

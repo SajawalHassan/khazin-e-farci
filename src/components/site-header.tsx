@@ -1,7 +1,7 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Suspense } from "react";
 import { t, type Locale } from "@/lib/i18n";
-import { Emblem } from "./motifs";
 import { SiteNav } from "./site-nav";
 import { LanguageSwitcher } from "./language-switcher";
 import { AuthMenu } from "./auth-menu";
@@ -27,10 +27,7 @@ export function SiteHeader({ lang }: { lang: Locale }) {
     <header className="site-header">
       <div className="container-page site-header-inner">
         <Link href={`/${lang}`} className="brand" aria-label={t(lang, "brand")}>
-          <Emblem className="brand-mark" />
-          <span className="brand-name" lang={lang}>
-            {t(lang, "brand")}
-          </span>
+          <Image src="/logo.svg" alt="" width={153} height={24} priority className="brand-mark" />
         </Link>
         <div className="site-header-tools">
           <Suspense fallback={<NavFallback lang={lang} />}>

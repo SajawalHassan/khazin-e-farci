@@ -34,6 +34,12 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
       template: `%s · ${t(lang, "brand")}`,
     },
     description: t(lang, "tagline"),
+    icons: [
+      {
+        url: "/logo_compact.svg",
+        type: "image/svg+xml",
+      },
+    ],
   };
 }
 

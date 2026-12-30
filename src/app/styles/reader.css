@@ -298,10 +298,6 @@
 
 /* ---------- Couplet summaries ---------- */
 
-.poem-couplet.has-summary {
-  cursor: pointer;
-}
-
 .couplet-summary-toggle {
   display: inline-flex;
   align-items: center;

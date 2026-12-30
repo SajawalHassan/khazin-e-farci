@@ -29,10 +29,10 @@
 }
 
 .brand-mark {
-  width: 2.25rem;
+  width: auto;
   height: 2.25rem;
   flex: none;
-  color: var(--accent);
+  display: block;
 }
 
 .brand-name {
@@ -481,7 +481,7 @@
   }
 
   .brand-mark {
-    width: 2rem;
+    width: auto;
     height: 2rem;
   }
 
