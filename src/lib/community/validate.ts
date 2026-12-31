@@ -22,9 +22,15 @@ export function validateCustomTranslationResponse(
       "Appropriate response is missing summary or couplets",
     );
   }
+  if (response.couplets.some((couplet) => !couplet.explanation?.trim())) {
+    throw new TranslationGenerationError(
+      "invalid_translation_shape",
+      "Appropriate response is missing a couplet explanation",
+    );
+  }
   const compatible: GeminiTranslationResponse = {
     summary: response.summary,
-    couplets: response.couplets.map(({ key, lines }) => ({ key, lines })),
+    couplets: response.couplets.map(({ key, lines, explanation }) => ({ key, lines, explanation })),
   };
   return validateGeminiTranslation(compatible, poem);
 }

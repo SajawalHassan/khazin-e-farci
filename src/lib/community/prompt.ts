@@ -16,8 +16,9 @@ export const CUSTOM_GEMINI_RESPONSE_JSON_SCHEMA = {
         properties: {
           key: { type: "string" },
           lines: { type: "array", items: { type: "string" } },
+          explanation: { type: "string" },
         },
-        required: ["key", "lines"],
+        required: ["key", "lines", "explanation"],
       },
     },
   },
@@ -37,7 +38,8 @@ export function buildCustomTranslationPrompt(poem: CanonicalPoem) {
     "If appropriate=true:",
     "- Translate the verse text faithfully and idiomatically; preserve meaning, imagery, and tone.",
     "- Write every string in `couplets[].lines` in English only; never copy Persian or Urdu script verbatim.",
-    "- Do not add footnotes, explanations, introductions, or moralizing.",
+    "- Do not add footnotes, introductions, or moralizing.",
+    "- Include one brief English `explanation` per couplet, prioritizing two sentences and using a third only when required (maximum three); clarify its meaning, imagery, and allusions. It is not a translation and must not copy Persian or Urdu script.",
     "- Keep the exact number of units and exact line count within each unit.",
     "- Return every unit key exactly as provided, in the same order.",
     "- Write a concise, neutral English summary of the poem (2-5 sentences) in `summary`, describing its subject and movement without commentary or biographical claims.",
@@ -52,6 +54,7 @@ export function buildCustomTranslationPrompt(poem: CanonicalPoem) {
 
   const user = [
     "The following is user-submitted Persian or Urdu text. Decide appropriateness first, then translate only if appropriate.",
+    "Include exactly one English explanation per couplet: prioritize two sentences, use a third only if required, and never exceed three.",
     "Units (JSON array of { key, lines }):",
     JSON.stringify(
       poem.units.map((u) => ({ key: u.key, lines: u.lines })),
@@ -59,7 +62,7 @@ export function buildCustomTranslationPrompt(poem: CanonicalPoem) {
       2,
     ),
     "",
-    'Return JSON: when appropriate=false return { "appropriate": false, "rejectionReason": "..." }; when appropriate=true return { "appropriate": true, "summary": "...", "couplets": [{ "key": "...", "lines": ["..."] }] } with one entry per input unit.',
+    'Return JSON: when appropriate=false return { "appropriate": false, "rejectionReason": "..." }; when appropriate=true return { "appropriate": true, "summary": "...", "couplets": [{ "key": "...", "lines": ["..."], "explanation": "..." }] } with one entry per input unit.',
   ].join("\n");
 
   return { system, user, promptVersion: CUSTOM_PROMPT_VERSION, glossaryVersion: GLOSSARY_VERSION };

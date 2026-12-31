@@ -1,9 +1,29 @@
 import { TranslationGenerationError } from "./gemini";
-import type { GeminiTranslationResponse, StoredTranslationBody } from "./schema";
+import type {
+  GeminiTranslationResponse,
+  StoredTranslationBody,
+  StoredTranslationUnit,
+} from "./schema";
 import { POEM_TRANSLATION_SCHEMA_VERSION } from "./config";
 import type { CanonicalPoem } from "./units";
 
 const PERSIAN_SCRIPT = /[\u0600-\u06FF]/;
+const SENTENCE_BOUNDARY = /(?<=[.!?])\s+/;
+
+export function countSentences(value: string): number {
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(SENTENCE_BOUNDARY).filter((part) => part.length > 0).length;
+}
+
+export function validateCoupletExplanation(explanation: string, context: string): void {
+  if (countSentences(explanation) > 3) {
+    throw new TranslationGenerationError(
+      "invalid_explanation",
+      `Couplet explanation for ${context} exceeds three sentences`,
+    );
+  }
+}
 
 export function validateGeminiTranslation(
   response: GeminiTranslationResponse,
@@ -63,8 +83,22 @@ export function validateGeminiTranslation(
       summary = rawSummary;
     }
 
+    const explanation = item.explanation?.trim();
+    if (explanation) {
+      if (PERSIAN_SCRIPT.test(explanation)) {
+        throw new TranslationGenerationError(
+          "untranslated_explanation",
+          `Explanation for unit ${unit.key} appears untranslated`,
+        );
+      }
+      validateCoupletExplanation(explanation, unit.key);
+    }
+
     const storedLines = lines.map((l) => l.trim());
-    units[unit.key] = summary ? { lines: storedLines, summary } : { lines: storedLines };
+    const storedUnit: StoredTranslationUnit = { lines: storedLines };
+    if (summary) storedUnit.summary = summary;
+    if (explanation) storedUnit.explanation = explanation;
+    units[unit.key] = storedUnit;
   }
 
   // Guard against echoing the Persian source back as the "translation".
@@ -105,6 +139,16 @@ export function validateStoredTranslation(
     if (!translated || !Array.isArray(translated.lines)) return null;
     if (translated.lines.length !== unit.lines.length) return null;
     if (translated.lines.some((l) => typeof l !== "string" || !l.trim())) return null;
+    if (translated.explanation != null) {
+      if (
+        typeof translated.explanation !== "string" ||
+        !translated.explanation.trim() ||
+        PERSIAN_SCRIPT.test(translated.explanation) ||
+        countSentences(translated.explanation) > 3
+      ) {
+        return null;
+      }
+    }
     if (unit.summaryFa !== null) {
       if (typeof translated.summary !== "string" || !translated.summary.trim()) return null;
       if (PERSIAN_SCRIPT.test(translated.summary)) return null;

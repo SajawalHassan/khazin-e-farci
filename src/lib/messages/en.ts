@@ -59,6 +59,9 @@ export const en = {
   coupletSummary: "Couplet summary",
   showCoupletSummary: "Show couplet summary",
   hideCoupletSummary: "Hide couplet summary",
+  coupletExplanation: "Couplet explanation",
+  showCoupletExplanation: "Show couplet explanation",
+  hideCoupletExplanation: "Hide couplet explanation",
   coupletSummaryMachineNote: "AI-generated summary from Ganjoor",
   coupletSummaryFromGanjoor: "Translated from Ganjoor's Persian couplet summary",
   coupletSummaryOriginalFa: "Ganjoor's Persian couplet summary (untranslated)",
@@ -187,8 +190,8 @@ export const en = {
   submitTextPlaceholder:
     "Paste or type Persian or Urdu text. Put each hemistich on its own line; a blank line starts a new stanza.",
   submitTextHint:
-    "Every two consecutive lines become one couplet. Maximum 40 couplets / 12,000 characters. Costs 1 translation credit.",
-  submitConfirmTranslate: "Translate text (1 credit)",
+    "Every two consecutive lines become one couplet. Maximum 40 couplets / 12,000 characters. Costs 2 translation credits.",
+  submitConfirmTranslate: "Translate text (2 credits)",
   submitConvertScript: "Convert to Persian/Urdu script",
   submitConvertingScript: "Converting to Persian/Urdu script…",
   submitScriptConverted:

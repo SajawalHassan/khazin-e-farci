@@ -1,8 +1,8 @@
 export const CUSTOM_PROVIDER = "gemini" as const;
-export const CUSTOM_PROMPT_VERSION = "khazin-custom-en-v1";
+export const CUSTOM_PROMPT_VERSION = "khazin-custom-en-v3";
 export const CUSTOM_SCRIPT_CONVERSION_PROMPT_VERSION = "khazin-script-conversion-fa-v2";
 
-export const CUSTOM_TEXT_CREDITS = 1;
+export const CUSTOM_TEXT_CREDITS = 2;
 
 export const MAX_CUSTOM_TEXT_INPUT_CHARS = 30_000;
 

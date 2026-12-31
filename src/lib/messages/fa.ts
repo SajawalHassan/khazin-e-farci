@@ -57,6 +57,9 @@ export const fa: Record<MessageKey, string> = {
   coupletSummary: "چکیدهٔ بیت",
   showCoupletSummary: "نمایش چکیدهٔ بیت",
   hideCoupletSummary: "پنهان کردن چکیدهٔ بیت",
+  coupletExplanation: "توضیح بیت",
+  showCoupletExplanation: "نمایش توضیح بیت",
+  hideCoupletExplanation: "پنهان کردن توضیح بیت",
   coupletSummaryMachineNote: "چکیدهٔ ساختۀ هوش مصنوعی از گنجور",
   coupletSummaryFromGanjoor: "ترجمه‌شده از چکیدهٔ فارسی بیت در گنجور",
   coupletSummaryOriginalFa: "چکیدهٔ فارسی بیت از گنجور (ترجمه‌نشده)",
@@ -185,8 +188,8 @@ export const fa: Record<MessageKey, string> = {
   submitTextPlaceholder:
     "متن فارسی یا اردی را بنویسید یا جای‌گذاری کنید. هر مصراع در یک سطر؛ خط خالی آغاز بند تازه است.",
   submitTextHint:
-    "هر دو سطر پیاپی یک بیت می‌شود. حداکثر ۴۰ بیت / ۱۲٬۰۰۰ نویسه. هزینه: ۱ اعتبار ترجمه.",
-  submitConfirmTranslate: "ترجمهٔ متن (۱ اعتبار)",
+    "هر دو سطر پیاپی یک بیت می‌شود. حداکثر ۴۰ بیت / ۱۲٬۰۰۰ نویسه. هزینه: ۲ اعتبار ترجمه.",
+  submitConfirmTranslate: "ترجمهٔ متن (۲ اعتبار)",
   submitConvertScript: "تبدیل به خط فارسی/اردی",
   submitConvertingScript: "در حال تبدیل به خط فارسی/اردی…",
   submitScriptConverted:

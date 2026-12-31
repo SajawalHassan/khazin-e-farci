@@ -14,7 +14,11 @@ const goodTranslation: GeminiCustomTranslationResponse = {
   appropriate: true,
   summary: "The speaker lets their heart go and calls on the wise.",
   couplets: [
-    { key: "0", lines: ["My heart slips from my hand", "O people of insight, for God's sake"] },
+    {
+      key: "0",
+      lines: ["My heart slips from my hand", "O people of insight, for God's sake"],
+      explanation: "The speaker's heart leaves their hand as they call on the wise.",
+    },
   ],
 };
 
@@ -26,7 +30,7 @@ function okTranslationGenerate(
 }
 
 describe("custom text translation service", () => {
-  it("charges one credit, generates a translation, and stores machine metadata", async () => {
+  it("charges two credits, generates a translation, and stores machine metadata", async () => {
     const store = makeFakeCommunityStore(START);
     const generate = okTranslationGenerate();
 
@@ -46,11 +50,11 @@ describe("custom text translation service", () => {
       visibility: "public",
       model: "gemini-3.8-flash",
     });
-    expect(result.body.quota).toMatchObject({ dailyUsed: 1, dailyRemaining: 14, minuteRemaining: 1 });
+    expect(result.body.quota).toMatchObject({ dailyUsed: 2, dailyRemaining: 13, minuteRemaining: 1 });
     expect(generate).toHaveBeenCalledTimes(1);
     const prompt = generate.mock.calls[0][0] as { system: string; promptVersion: string };
     expect(prompt.system).toContain("appropriate=false");
-    expect(prompt.promptVersion).toBe("khazin-custom-en-v1");
+    expect(prompt.promptVersion).toBe("khazin-custom-en-v3");
     expect(store.submissions).toHaveLength(1);
     expect(store.submissions[0]).toMatchObject({
       userId: "user-1",
@@ -58,11 +62,14 @@ describe("custom text translation service", () => {
       visibility: "public",
       provider: "gemini",
       modelVersion: "gemini-3.8-flash",
-      promptVersion: "khazin-custom-en-v1",
+      promptVersion: "khazin-custom-en-v3",
       glossaryVersion: "khazin-glossary-v1",
     });
     expect(store.submissions[0]?.sourceUnits).toHaveLength(1);
-    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(1);
+    expect(store.submissions[0]?.translationBody.units["0"]?.explanation).toBe(
+      "The speaker's heart leaves their hand as they call on the wise.",
+    );
+    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(2);
   });
 
   it("attaches generated vocabulary to the stored submission", async () => {
@@ -150,12 +157,41 @@ const result = await translateCustomText(
       status: "failed",
       error: "inappropriate_content",
       retryable: false,
-      quota: { dailyUsed: 1, dailyRemaining: 14, minuteRemaining: 1 },
+      quota: { dailyUsed: 2, dailyRemaining: 13, minuteRemaining: 1 },
     });
     expect(store.submissions).toHaveLength(0);
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(store.bucketCount("user_day", "user-1:2026-12-23")).toBe(1);
-    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(1);
+    expect(store.bucketCount("user_day", "user-1:2026-12-23")).toBe(2);
+    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(2);
+  });
+
+  it("refunds credits when the model returns an over-long couplet explanation", async () => {
+    const store = makeFakeCommunityStore(START);
+    const generate = okTranslationGenerate({
+      appropriate: true,
+      summary: "Summary",
+      couplets: [
+        {
+          key: "0",
+          lines: ["My heart slips from my hand", "O people of insight, for God's sake"],
+          explanation: "One. Two. Three. Four.",
+        },
+      ],
+    });
+
+    const result = await translateCustomText(
+      { userId: "user-1", text: "دل می‌رود ز دستم\nصاحبدلان خدا را", visibility: "private" },
+      { store, generate, generateVocabulary: noVocabulary, now: () => store.clock.now },
+    );
+
+    expect(result.status).toBe(502);
+    expect(result.body).toMatchObject({
+      status: "failed",
+      error: "invalid_explanation",
+      quota: { dailyUsed: 0, dailyRemaining: 15, minuteRemaining: 1 },
+    });
+    expect(store.submissions).toHaveLength(0);
+    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(0);
   });
 
   it("refunds credits after a technical failure but keeps the minute attempt", async () => {
@@ -233,7 +269,7 @@ const result = await translateCustomText(
       error: "rate_limit_exceeded",
       limitWindow: "minute",
       retryAfterSeconds: 55,
-      quota: { dailyUsed: 2, minuteRemaining: 0 },
+      quota: { dailyUsed: 4, dailyRemaining: 11, minuteRemaining: 0 },
     });
     expect(store.submissions).toHaveLength(2);
   });

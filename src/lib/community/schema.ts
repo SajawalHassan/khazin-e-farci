@@ -35,7 +35,7 @@ export const GeminiCustomTranslationResponseSchema = z.object({
       z.object({
         key: z.string().trim().min(1),
         lines: z.array(z.string().trim().min(1)).min(1),
-        summary: z.string().trim().max(3000).optional(),
+        explanation: z.string().trim().min(1).max(1000),
       }),
     )
     .min(1)

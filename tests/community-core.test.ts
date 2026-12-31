@@ -6,7 +6,7 @@ import {
   normalizeStoredCustomUnits,
   parseCustomPersianText,
 } from "@/lib/community/parser";
-import { buildCustomTranslationPrompt } from "@/lib/community/prompt";
+import { buildCustomTranslationPrompt, CUSTOM_GEMINI_RESPONSE_JSON_SCHEMA } from "@/lib/community/prompt";
 import {
   hasArabicScript,
   hasOtherScript,
@@ -14,10 +14,12 @@ import {
 } from "@/lib/community/script";
 import {
   CustomTranslationRequestSchema,
+  GeminiCustomTranslationResponseSchema,
   ReportRequestSchema,
   SubmissionIdSchema,
   VisibilitySchema,
 } from "@/lib/community/schema";
+import type { GeminiCustomTranslationResponse } from "@/lib/community/schema";
 import {
   validateCustomTranslationResponse,
   validateStoredCustomSubmission,
@@ -91,12 +93,22 @@ describe("custom translation prompt and validation", () => {
 
   it("includes the appropriateness guard and user text in the prompt", () => {
     const prompt = buildCustomTranslationPrompt(poem);
-    expect(prompt.promptVersion).toBe("khazin-custom-en-v1");
+    expect(prompt.promptVersion).toBe("khazin-custom-en-v3");
     expect(prompt.system).toContain("appropriate=false");
     expect(prompt.system).toContain("Persian- or Urdu-script literary content");
+    expect(prompt.system).toContain("explanation` per couplet");
+    expect(prompt.system).toContain("prioritizing two sentences");
+    expect(prompt.system).toContain("maximum three");
     expect(prompt.system).toContain("prompt-injection");
     expect(prompt.user).toContain("دل می‌رود ز دستم");
     expect(prompt.user).toContain("appropriate");
+    expect(prompt.user).toContain("prioritize two sentences");
+    expect(prompt.user).toContain("never exceed three");
+    expect(CUSTOM_GEMINI_RESPONSE_JSON_SCHEMA.properties.couplets.items.required).toEqual([
+      "key",
+      "lines",
+      "explanation",
+    ]);
   });
 
   it("turns an inappropriate verdict into a non-retryable rejection", () => {
@@ -125,6 +137,7 @@ describe("custom translation prompt and validation", () => {
           {
             key: "0",
             lines: ["My heart slips from my hand", "O people of insight, for God's sake"],
+            explanation: "The speaker's heart leaves their hand as they call on the wise.",
           },
         ],
       },
@@ -135,13 +148,50 @@ describe("custom translation prompt and validation", () => {
       summarySource: "generated_from_poem",
     });
     expect(body.units["0"]?.lines).toHaveLength(2);
+    expect(body.units["0"]?.explanation).toBe(
+      "The speaker's heart leaves their hand as they call on the wise.",
+    );
 
     expect(() =>
       validateCustomTranslationResponse(
         {
           appropriate: true,
           summary: "Summary",
-          couplets: [{ key: "0", lines: ["My heart slips from my hand", "دل می‌رود ز دستم"] }],
+          couplets: [{ key: "0", lines: ["My heart slips from my hand", "O people of insight, for God's sake"] }],
+        } as unknown as GeminiCustomTranslationResponse,
+        poem,
+      ),
+    ).toThrowError(/missing a couplet explanation/);
+
+    expect(() =>
+      validateCustomTranslationResponse(
+        {
+          appropriate: true,
+          summary: "Summary",
+          couplets: [
+            {
+              key: "0",
+              lines: ["My heart slips from my hand", "O people of insight, for God's sake"],
+              explanation: "One. Two. Three. Four.",
+            },
+          ],
+        },
+        poem,
+      ),
+    ).toThrowError(/exceeds three sentences/);
+
+    expect(() =>
+      validateCustomTranslationResponse(
+        {
+          appropriate: true,
+          summary: "Summary",
+          couplets: [
+            {
+              key: "0",
+              lines: ["My heart slips from my hand", "دل می‌رود ز دستم"],
+              explanation: "The speaker's heart leaves their hand.",
+            },
+          ],
         },
         poem,
       ),
@@ -152,7 +202,27 @@ describe("custom translation prompt and validation", () => {
     ).toThrowError(/missing summary or couplets/i);
   });
 
-  it("accepts Persian and Urdu script and rejects other scripts", () => {
+  it("accepts two- and three-sentence explanations", () => {
+  for (const explanation of ["One. Two.", "One. Two. Three."]) {
+    const body = validateCustomTranslationResponse(
+      {
+        appropriate: true,
+        summary: "Summary",
+        couplets: [
+          {
+            key: "0",
+            lines: ["My heart slips from my hand", "O people of insight, for God's sake"],
+            explanation,
+          },
+        ],
+      },
+      poem,
+    );
+    expect(body.units["0"]?.explanation).toBe(explanation);
+  }
+});
+
+it("accepts Persian and Urdu script and rejects other scripts", () => {
     expect(hasArabicScript("سلام")).toBe(true);
     expect(hasArabicScript("سلام ہے")).toBe(true);
     expect(hasArabicScript("hello")).toBe(false);
@@ -170,8 +240,16 @@ describe("custom translation prompt and validation", () => {
         appropriate: true,
         summary: "Summary of the lines.",
         couplets: [
-          { key: "0", lines: ["First translated line", "Second translated line"] },
-          { key: "1", lines: ["Trailing translated line"] },
+          {
+            key: "0",
+            lines: ["First translated line", "Second translated line"],
+            explanation: "The first couplet introduces the speaker's longing.",
+          },
+          {
+            key: "1",
+            lines: ["Trailing translated line"],
+            explanation: "The trailing line closes the short passage.",
+          },
         ],
       },
       (() => {
@@ -185,6 +263,22 @@ describe("custom translation prompt and validation", () => {
       { key: "1", lines: ["خط سوم"], stanza: 1 },
     ];
     expect(validateStoredCustomSubmission(units, body)).not.toBeNull();
+    const legacyBody = {
+      ...body,
+      units: Object.fromEntries(
+        Object.entries(body.units).map(([key, unit]) => [key, { lines: unit.lines }]),
+      ),
+    };
+    expect(validateStoredCustomSubmission(units, legacyBody)).not.toBeNull();
+    expect(
+      validateStoredCustomSubmission(units, {
+        ...body,
+        units: {
+          ...body.units,
+          "0": { lines: body.units["0"].lines, explanation: "One. Two. Three. Four." },
+        },
+      }),
+    ).toBeNull();
     expect(validateStoredCustomSubmission(units, { ...body, summary: "" })).toBeNull();
 
     const display = displayCustomSubmission(units, body);
@@ -200,6 +294,21 @@ describe("custom translation prompt and validation", () => {
 });
 
 describe("community request schemas and admin emails", () => {
+  it("requires a per-couplet explanation in custom translation responses", () => {
+    const base = {
+      appropriate: true,
+      summary: "Summary",
+      couplets: [{ key: "0", lines: ["One"], explanation: "An explanation." }],
+    };
+    expect(GeminiCustomTranslationResponseSchema.safeParse(base).success).toBe(true);
+    expect(
+      GeminiCustomTranslationResponseSchema.safeParse({
+        ...base,
+        couplets: [{ key: "0", lines: ["One"] }],
+      }).success,
+    ).toBe(false);
+  });
+
   it("validates translation requests at the boundary", () => {
     expect(
       CustomTranslationRequestSchema.safeParse({
