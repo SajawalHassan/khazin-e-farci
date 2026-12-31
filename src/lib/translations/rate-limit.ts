@@ -176,21 +176,6 @@ async function consumeMinuteAttempt(
 }
 
 /**
- * Consumes one submission attempt against the per-minute gate (no daily credits).
- * Used when a photo draft's translation credits were already paid at transcription.
- */
-export async function consumeCustomSubmissionAttempt(
-  store: RateLimitStore,
-  opts: RateLimitOptions = {},
-): Promise<CreditDecision> {
-  const nowMs = (opts.now ?? Date.now)();
-  const buckets = buildBuckets(opts, nowMs);
-  const minuteDenied = await consumeMinuteAttempt(store, buckets, nowMs);
-  if (minuteDenied) return minuteDenied;
-  return { allowed: true, quota: await quotaFromBuckets(store, buckets) };
-}
-
-/**
  * Consumes one submission attempt plus `cost` daily/global translation credits.
  * A denied daily/global charge is not recorded; a global denial refunds the daily charge.
  */

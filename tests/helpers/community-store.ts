@@ -1,7 +1,6 @@
 import type {
   CommunityStore,
   CreateCustomSubmissionInput,
-  CustomPhotoDraftRow,
 } from "@/lib/community/store";
 import type { RateLimitBucketType, RateLimitState } from "@/lib/translations/rate-limit";
 import type { CustomVocabularyBody } from "@/lib/vocab/schema";
@@ -16,7 +15,6 @@ type FakeSubmission = CreateCustomSubmissionInput & {
 export type FakeCommunityStore = CommunityStore & {
   clock: { now: number };
   submissions: FakeSubmission[];
-  drafts: Map<string, CustomPhotoDraftRow>;
   rows: Map<string, BucketRow>;
   bucketCount(bucketType: RateLimitBucketType, bucketKey: string): number;
 };
@@ -27,7 +25,6 @@ export function makeFakeCommunityStore(
   const clock = { now: initialNow };
   const rows = new Map<string, BucketRow>();
   const submissions: FakeSubmission[] = [];
-  const drafts = new Map<string, CustomPhotoDraftRow>();
   let nextSubmissionId = 1;
 
   function nextUuid(): string {
@@ -70,7 +67,6 @@ export function makeFakeCommunityStore(
   const store: FakeCommunityStore = {
     clock,
     submissions,
-    drafts,
     rows,
     bucketCount(type, key) {
       return rows.get(bucketKey(type, key))?.count ?? 0;
@@ -110,50 +106,6 @@ export function makeFakeCommunityStore(
     async updateSubmissionVocabulary(submissionId, vocabularyBody) {
       const submission = submissions.find((entry) => entry.id === submissionId);
       if (submission) submission.vocabularyBody = vocabularyBody;
-    },
-
-    async createPhotoDraft(input) {
-      drafts.set(input.id, {
-        id: input.id,
-        userId: input.userId,
-        translationPaid: true,
-        status: "draft",
-        leaseExpiresAt: null,
-      });
-    },
-
-    async getPhotoDraft(id, userId) {
-      const draft = drafts.get(id);
-      if (!draft || draft.userId !== userId) return null;
-      return { ...draft };
-    },
-
-    async claimPhotoDraft(id, userId, leaseMs) {
-      const draft = drafts.get(id);
-      if (!draft || draft.userId !== userId || !draft.translationPaid) return false;
-      const activeLease =
-        draft.status === "pending" &&
-        draft.leaseExpiresAt !== null &&
-        draft.leaseExpiresAt.getTime() > clock.now;
-      if (draft.status !== "draft" && !activeLease && draft.status !== "pending") return false;
-      if (activeLease) return false;
-      drafts.set(id, {
-        ...draft,
-        status: "pending",
-        leaseExpiresAt: new Date(clock.now + leaseMs),
-      });
-      return true;
-    },
-
-    async releasePhotoDraft(id, userId) {
-      const draft = drafts.get(id);
-      if (!draft || draft.userId !== userId || draft.status !== "pending") return;
-      drafts.set(id, { ...draft, status: "draft", leaseExpiresAt: null });
-    },
-
-    async deletePhotoDraft(id, userId) {
-      const draft = drafts.get(id);
-      if (draft && draft.userId === userId) drafts.delete(id);
     },
   };
 

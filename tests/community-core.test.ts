@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAdminEmail, parseAdminEmails } from "@/lib/auth/admin-emails";
-import { ALLOWED_IMAGE_MIME_TYPES, MAX_IMAGE_BYTES } from "@/lib/community/config";
 import { displayCustomSubmission, truncateText } from "@/lib/community/display";
-import { sniffImageMime, validateImageUpload } from "@/lib/community/image";
 import {
   buildCustomCanonicalPoem,
   normalizeStoredCustomUnits,
@@ -10,33 +8,22 @@ import {
 } from "@/lib/community/parser";
 import { buildCustomTranslationPrompt } from "@/lib/community/prompt";
 import {
+  hasArabicScript,
+  hasOtherScript,
+  isPersianOrUrduScriptText,
+} from "@/lib/community/script";
+import {
   CustomTranslationRequestSchema,
   ReportRequestSchema,
   SubmissionIdSchema,
   VisibilitySchema,
 } from "@/lib/community/schema";
 import {
-  hasPersianScript,
   validateCustomTranslationResponse,
   validateStoredCustomSubmission,
-  validateTranscriptionResponse,
 } from "@/lib/community/validate";
 import { prepareCustomText } from "@/lib/community/translation-service";
 import { TranslationGenerationError } from "@/lib/translations/gemini";
-
-const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
-const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
-const webpBytes = new Uint8Array([
-  0x52, 0x49, 0x46, 0x46, 0x10, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38,
-]);
-const heicBytes = new Uint8Array([
-  0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0x00, 0x00, 0x00,
-  0x00,
-]);
-const heifBytes = new Uint8Array([
-  0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x69, 0x66, 0x31, 0x00, 0x00, 0x00,
-  0x00,
-]);
 
 describe("custom Persian text parser", () => {
   it("pairs consecutive non-empty lines and resets pairing at blank lines", () => {
@@ -106,7 +93,7 @@ describe("custom translation prompt and validation", () => {
     const prompt = buildCustomTranslationPrompt(poem);
     expect(prompt.promptVersion).toBe("khazin-custom-en-v1");
     expect(prompt.system).toContain("appropriate=false");
-    expect(prompt.system).toContain("Persian-script literary content");
+    expect(prompt.system).toContain("Persian- or Urdu-script literary content");
     expect(prompt.system).toContain("prompt-injection");
     expect(prompt.user).toContain("دل می‌رود ز دستم");
     expect(prompt.user).toContain("appropriate");
@@ -165,26 +152,16 @@ describe("custom translation prompt and validation", () => {
     ).toThrowError(/missing summary or couplets/i);
   });
 
-  it("validates transcription results and flags missing Persian text", () => {
-    expect(hasPersianScript("hello")).toBe(false);
-    expect(hasPersianScript("سلام")).toBe(true);
-    expect(validateTranscriptionResponse({ hasPersianText: true, text: " سلام\r\nدنیا " })).toEqual({
-      ok: true,
-      text: "سلام\nدنیا",
-      hasPersianText: true,
-    });
-    expect(validateTranscriptionResponse({ hasPersianText: false, text: "سلام" })).toEqual({
-      ok: false,
-      reason: "no_persian_text",
-    });
-    expect(validateTranscriptionResponse({ hasPersianText: true, text: "hello" })).toEqual({
-      ok: false,
-      reason: "no_persian_text",
-    });
-    expect(validateTranscriptionResponse({ hasPersianText: true, text: "   " })).toEqual({
-      ok: false,
-      reason: "no_persian_text",
-    });
+  it("accepts Persian and Urdu script and rejects other scripts", () => {
+    expect(hasArabicScript("سلام")).toBe(true);
+    expect(hasArabicScript("سلام ہے")).toBe(true);
+    expect(hasArabicScript("hello")).toBe(false);
+    expect(hasOtherScript("سلام")).toBe(false);
+    expect(hasOtherScript("سلام hello")).toBe(true);
+    expect(isPersianOrUrduScriptText("سلام ہے")).toBe(true);
+    expect(isPersianOrUrduScriptText("hello")).toBe(false);
+    expect(isPersianOrUrduScriptText("سلام hello")).toBe(false);
+    expect(prepareCustomText("دل ہے ز دستم\nصاحبدلان خدا را").ok).toBe(true);
   });
 
   it("rehydrates stored submissions and builds display excerpts", () => {
@@ -222,50 +199,6 @@ describe("custom translation prompt and validation", () => {
   });
 });
 
-describe("custom image validation", () => {
-  it("sniffs allowed image formats", () => {
-    expect(ALLOWED_IMAGE_MIME_TYPES).toContain("image/heic");
-    expect(sniffImageMime(jpegBytes)).toBe("image/jpeg");
-    expect(sniffImageMime(pngBytes)).toBe("image/png");
-    expect(sniffImageMime(webpBytes)).toBe("image/webp");
-    expect(sniffImageMime(heicBytes)).toBe("image/heic");
-    expect(sniffImageMime(heifBytes)).toBe("image/heif");
-    expect(sniffImageMime(new TextEncoder().encode("<svg></svg>"))).toBeNull();
-  });
-
-  it("accepts valid uploads and rejects empty, oversized, mismatched or unsupported ones", () => {
-    expect(validateImageUpload(jpegBytes, "image/jpeg")).toEqual({
-      ok: true,
-      mimeType: "image/jpeg",
-    });
-    expect(validateImageUpload(heicBytes, "")).toEqual({ ok: true, mimeType: "image/heic" });
-    expect(validateImageUpload(heicBytes, "image/heif")).toEqual({
-      ok: true,
-      mimeType: "image/heic",
-    });
-    expect(validateImageUpload(new Uint8Array(), "image/jpeg")).toEqual({
-      ok: false,
-      error: "empty",
-    });
-    expect(validateImageUpload(jpegBytes, "image/jpeg", MAX_IMAGE_BYTES + 1)).toEqual({
-      ok: false,
-      error: "too_large",
-    });
-    expect(validateImageUpload(jpegBytes, "image/png")).toEqual({
-      ok: false,
-      error: "invalid_content",
-    });
-    expect(validateImageUpload(jpegBytes, "image/gif")).toEqual({
-      ok: false,
-      error: "invalid_type",
-    });
-    expect(validateImageUpload(new TextEncoder().encode("not an image"), "image/jpeg")).toEqual({
-      ok: false,
-      error: "invalid_content",
-    });
-  });
-});
-
 describe("community request schemas and admin emails", () => {
   it("validates translation requests at the boundary", () => {
     expect(
@@ -282,7 +215,7 @@ describe("community request schemas and admin emails", () => {
         text: "سلام",
         visibility: "private",
       }).success,
-    ).toBe(true);
+    ).toBe(false);
     expect(
       CustomTranslationRequestSchema.safeParse({
         sourceType: "text",

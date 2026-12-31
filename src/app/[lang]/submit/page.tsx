@@ -12,7 +12,7 @@ export async function generateMetadata({
 }: PageProps<"/[lang]/submit">): Promise<Metadata> {
   const { lang } = await params;
   return {
-    title: isLocale(lang) ? t(lang, "submitTitle") : "Submit Persian text",
+    title: isLocale(lang) ? t(lang, "submitTitle") : "Submit Persian or Urdu text",
     robots: { index: false, follow: false },
   };
 }

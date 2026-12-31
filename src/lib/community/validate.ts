@@ -2,14 +2,8 @@ import { TranslationGenerationError } from "@/lib/translations/gemini";
 import type { GeminiTranslationResponse, StoredTranslationBody } from "@/lib/translations/schema";
 import type { CanonicalPoem } from "@/lib/translations/units";
 import { validateGeminiTranslation, validateStoredTranslation } from "@/lib/translations/validate";
-import type { GeminiCustomTranslationResponse, TranscriptionResponse } from "./schema";
+import type { GeminiCustomTranslationResponse } from "./schema";
 import { normalizeStoredCustomUnits, buildCustomCanonicalPoem } from "./parser";
-
-const PERSIAN_SCRIPT = /[\u0600-\u06FF]/;
-
-export function hasPersianScript(text: string): boolean {
-  return PERSIAN_SCRIPT.test(text);
-}
 
 export function validateCustomTranslationResponse(
   response: GeminiCustomTranslationResponse,
@@ -33,19 +27,6 @@ export function validateCustomTranslationResponse(
     couplets: response.couplets.map(({ key, lines }) => ({ key, lines })),
   };
   return validateGeminiTranslation(compatible, poem);
-}
-
-export type TranscriptionValidation =
-  | { ok: true; text: string; hasPersianText: true }
-  | { ok: false; reason: "no_persian_text" };
-
-/** No legible Persian text is a content rejection; malformed output is handled elsewhere. */
-export function validateTranscriptionResponse(response: TranscriptionResponse): TranscriptionValidation {
-  const text = response.text.replace(/\r\n?/g, "\n").trim();
-  if (!response.hasPersianText || text.length === 0 || !hasPersianScript(text)) {
-    return { ok: false, reason: "no_persian_text" };
-  }
-  return { ok: true, text, hasPersianText: true };
 }
 
 export function validateStoredCustomSubmission(

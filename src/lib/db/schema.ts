@@ -444,7 +444,7 @@ export const poemNotes = pgTable(
   ],
 );
 
-// User-submitted Persian texts (typed or transcribed from a photo) with machine translation.
+// User-submitted Persian or Urdu texts with machine translation.
 export const customSubmissions = pgTable(
   "custom_submissions",
   {
@@ -452,7 +452,7 @@ export const customSubmissions = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => authUsers.id, { onDelete: "cascade" }),
-    sourceType: text("source_type").notNull(), // text|photo
+    sourceType: text("source_type").notNull(), // text
     visibility: text("visibility").notNull().default("private"), // private|public
     moderationStatus: text("moderation_status").notNull().default("visible"), // visible|removed
     sourceUnits: jsonb("source_units").notNull(),
@@ -471,26 +471,6 @@ export const customSubmissions = pgTable(
     index("custom_submissions_user_idx").on(t.userId),
     index("custom_submissions_public_idx").on(t.visibility, t.moderationStatus, t.createdAt),
     index("custom_submissions_created_idx").on(t.createdAt),
-  ],
-);
-
-// Paid photo transcriptions awaiting user review/confirmation and translation.
-export const customPhotoDrafts = pgTable(
-  "custom_photo_drafts",
-  {
-    id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
-    translationPaid: boolean("translation_paid").notNull().default(true),
-    status: text("status").notNull().default("draft"), // draft|pending
-    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    index("custom_photo_drafts_user_idx").on(t.userId),
-    index("custom_photo_drafts_status_idx").on(t.status),
   ],
 );
 

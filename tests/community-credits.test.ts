@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeFakeCommunityStore } from "./helpers/community-store";
 import {
-  consumeCustomSubmissionAttempt,
   consumeCustomSubmissionCredits,
   refundCustomSubmissionCredits,
 } from "@/lib/translations/rate-limit";
@@ -26,25 +25,19 @@ describe("custom submission credits", () => {
     expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(1);
   });
 
-  it("charges three daily/global credits for a photo and rejects over-limit without recording", async () => {
+  it("rejects when the daily limit is reached without overcharging", async () => {
     const store = makeFakeCommunityStore(START);
     const opts = { userId: "user-1", now: () => store.clock.now };
+    store.rows.set("user_day:user-1:2026-12-23", {
+      count: 15,
+      windowStart: new Date(START),
+    });
+    store.rows.set("global_day:translation_global:2026-12-23", {
+      count: 15,
+      windowStart: new Date(START),
+    });
 
-    const result = await consumeCustomSubmissionCredits(store, opts, 3);
-    expect(result.allowed).toBe(true);
-    expect(result.quota).toMatchObject({ dailyUsed: 3, dailyRemaining: 12, minuteRemaining: 1 });
-    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(3);
-
-    for (let i = 0; i < 4; i++) {
-      store.clock.now += 60_000;
-      const allowed = await consumeCustomSubmissionCredits(store, opts, 3);
-      expect(allowed.allowed).toBe(true);
-    }
-    expect(store.bucketCount("user_day", "user-1:2026-12-23")).toBe(15);
-    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(15);
-
-    store.clock.now += 60_000;
-    const denied = await consumeCustomSubmissionCredits(store, opts, 3);
+    const denied = await consumeCustomSubmissionCredits(store, opts, 1);
     expect(denied.allowed).toBe(false);
     expect(denied.error).toBe("insufficient_credits");
     expect(denied.limitWindow).toBe("day");
@@ -57,7 +50,7 @@ describe("custom submission credits", () => {
     const store = makeFakeCommunityStore(START);
     const opts = { userId: "user-1", now: () => store.clock.now };
     store.rows.set("global_day:translation_global:2026-12-23", {
-      count: 299,
+      count: 300,
       windowStart: new Date(START),
     });
     store.rows.set("user_day:user-1:2026-12-23", {
@@ -65,47 +58,22 @@ describe("custom submission credits", () => {
       windowStart: new Date(START),
     });
 
-    const denied = await consumeCustomSubmissionCredits(store, opts, 3);
+    const denied = await consumeCustomSubmissionCredits(store, opts, 1);
     expect(denied.allowed).toBe(false);
     expect(denied.error).toBe("rate_limit_exceeded");
     expect(store.bucketCount("user_day", "user-1:2026-12-23")).toBe(4);
-    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(299);
+    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(300);
     // Minute attempt is still consumed even when credits are denied.
     expect(store.bucketCount("user", `user-1:${MINUTE_KEY}`)).toBe(1);
-  });
-
-  it("consumes only the minute gate to confirm a paid photo draft", async () => {
-    const store = makeFakeCommunityStore(START);
-    const opts = { userId: "user-1", now: () => store.clock.now };
-    store.rows.set("user_day:user-1:2026-12-23", { count: 3, windowStart: new Date(START) });
-    store.rows.set("global_day:translation_global:2026-12-23", {
-      count: 3,
-      windowStart: new Date(START),
-    });
-
-    const result = await consumeCustomSubmissionAttempt(store, opts);
-    expect(result.allowed).toBe(true);
-    expect(result.quota).toMatchObject({ dailyUsed: 3, dailyRemaining: 12, minuteRemaining: 1 });
-    expect(store.bucketCount("user_day", "user-1:2026-12-23")).toBe(3);
-    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(3);
-
-    const second = await consumeCustomSubmissionAttempt(store, opts);
-    expect(second.allowed).toBe(true);
-    expect(second.quota.minuteRemaining).toBe(0);
-
-    const minuteDenied = await consumeCustomSubmissionAttempt(store, opts);
-    expect(minuteDenied.allowed).toBe(false);
-    expect(minuteDenied.limitWindow).toBe("minute");
-    expect(minuteDenied.retryAfterSeconds).toBe(55);
   });
 
   it("refunds daily and global credits without restoring the minute attempt", async () => {
     const store = makeFakeCommunityStore(START);
     const opts = { userId: "user-1", now: () => store.clock.now };
 
-    const consumed = await consumeCustomSubmissionCredits(store, opts, 3);
+    const consumed = await consumeCustomSubmissionCredits(store, opts, 1);
     expect(consumed.allowed).toBe(true);
-    const quota = await refundCustomSubmissionCredits(store, opts, 3);
+    const quota = await refundCustomSubmissionCredits(store, opts, 1);
     expect(quota).toMatchObject({ dailyUsed: 0, dailyRemaining: 15, minuteRemaining: 1 });
     expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(0);
     expect(store.bucketCount("user", `user-1:${MINUTE_KEY}`)).toBe(1);
@@ -115,13 +83,13 @@ describe("custom submission credits", () => {
     const store = makeFakeCommunityStore(START);
     const opts = { userId: "user-1", now: () => store.clock.now };
     const expired = new Date(START - 25 * 60 * 60 * 1000);
-    store.rows.set("user_day:user-1:2026-12-23", { count: 3, windowStart: expired });
+    store.rows.set("user_day:user-1:2026-12-23", { count: 1, windowStart: expired });
     store.rows.set("global_day:translation_global:2026-12-23", {
-      count: 3,
+      count: 1,
       windowStart: expired,
     });
-    await refundCustomSubmissionCredits(store, opts, 3);
-    expect(store.bucketCount("user_day", "user-1:2026-12-23")).toBe(3);
-    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(3);
+    await refundCustomSubmissionCredits(store, opts, 1);
+    expect(store.bucketCount("user_day", "user-1:2026-12-23")).toBe(1);
+    expect(store.bucketCount("global_day", "translation_global:2026-12-23")).toBe(1);
   });
 });
