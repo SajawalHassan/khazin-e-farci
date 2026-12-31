@@ -46,3 +46,49 @@ export async function readRateLimitRow(
   const row = rows[0];
   return row ? { count: row.count, windowStart: row.windowStart } : null;
 }
+
+/** Atomically consumes `cost` credits only when the window total stays within `limit`. */
+export async function consumeRateLimitCostRow(
+  bucketType: RateLimitBucketType,
+  bucketKey: string,
+  windowMs: number,
+  limit: number,
+  cost: number,
+): Promise<boolean> {
+  if (cost <= 0) return true;
+  if (cost > limit) return false;
+  const rows = await db.execute(sql`
+    insert into translation_rate_limits (bucket_type, bucket_key, window_start, count, updated_at)
+    values (${bucketType}, ${bucketKey}, now(), ${cost}, now())
+    on conflict (bucket_type, bucket_key) do update
+    set count = case
+          when translation_rate_limits.window_start > now() - (${windowMs} * interval '1 millisecond')
+          then translation_rate_limits.count + ${cost} else ${cost} end,
+        window_start = case
+          when translation_rate_limits.window_start > now() - (${windowMs} * interval '1 millisecond')
+          then translation_rate_limits.window_start else now() end,
+        updated_at = now()
+    where case
+          when translation_rate_limits.window_start > now() - (${windowMs} * interval '1 millisecond')
+          then translation_rate_limits.count + ${cost} else ${cost} end <= ${limit}
+    returning count
+  `);
+  return (rows as unknown as Array<{ count: number }>).length > 0;
+}
+
+/** Releases previously consumed credits within the same window (no-op after a window reset). */
+export async function refundRateLimitRow(
+  bucketType: RateLimitBucketType,
+  bucketKey: string,
+  windowMs: number,
+  cost: number,
+): Promise<void> {
+  if (cost <= 0) return;
+  await db.execute(sql`
+    update translation_rate_limits
+    set count = greatest(0, count - ${cost}), updated_at = now()
+    where bucket_type = ${bucketType}
+      and bucket_key = ${bucketKey}
+      and window_start > now() - (${windowMs} * interval '1 millisecond')
+  `);
+}

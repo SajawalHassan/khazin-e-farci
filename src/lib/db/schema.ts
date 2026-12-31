@@ -8,6 +8,7 @@ import {
   index,
   uniqueIndex,
   jsonb,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { authUsers } from "./auth-schema";
 
@@ -440,5 +441,106 @@ export const poemNotes = pgTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.poemId] }),
     index("poem_notes_user_idx").on(t.userId),
+  ],
+);
+
+// User-submitted Persian or Urdu texts with machine translation.
+export const customSubmissions = pgTable(
+  "custom_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    sourceType: text("source_type").notNull(), // text
+    visibility: text("visibility").notNull().default("private"), // private|public
+    moderationStatus: text("moderation_status").notNull().default("visible"), // visible|removed
+    sourceUnits: jsonb("source_units").notNull(),
+    translationBody: jsonb("translation_body").notNull(),
+    vocabularyBody: jsonb("vocabulary_body"),
+    provider: text("provider").notNull(),
+    modelVersion: text("model_version"),
+    promptVersion: text("prompt_version"),
+    glossaryVersion: text("glossary_version"),
+    isMachineLabeled: boolean("is_machine_labeled").notNull().default(true),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("custom_submissions_user_idx").on(t.userId),
+    index("custom_submissions_public_idx").on(t.visibility, t.moderationStatus, t.createdAt),
+    index("custom_submissions_created_idx").on(t.createdAt),
+  ],
+);
+
+// Reactions on public custom submissions: one row per user per submission.
+export const submissionReactions = pgTable(
+  "submission_reactions",
+  {
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => customSubmissions.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    reaction: text("reaction").notNull(), // like|dislike
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.submissionId, t.userId] }),
+    index("submission_reactions_user_idx").on(t.userId),
+  ],
+);
+
+// Reports against public submissions: one report per reporter per submission.
+export const submissionReports = pgTable(
+  "submission_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => customSubmissions.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(), // spam|inappropriate|off_topic|harassment|copyright|other
+    details: text("details"),
+    status: text("status").notNull().default("open"), // open|dismissed|resolved
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: text("resolved_by").references(() => authUsers.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("submission_reports_reporter_uq").on(t.submissionId, t.reporterId),
+    index("submission_reports_status_idx").on(t.status),
+    index("submission_reports_submission_idx").on(t.submissionId),
+  ],
+);
+
+// In-app notifications for likes, moderation removal and resolved reports.
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").references(() => authUsers.id, { onDelete: "set null" }),
+    type: text("type").notNull(), // like|submission_removed|report_resolved
+    submissionId: uuid("submission_id").references(() => customSubmissions.id, {
+      onDelete: "cascade",
+    }),
+    reportId: uuid("report_id").references(() => submissionReports.id, {
+      onDelete: "cascade",
+    }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("notifications_user_idx").on(t.userId, t.readAt),
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
+    uniqueIndex("notifications_like_uq").on(t.userId, t.actorId, t.submissionId, t.type),
   ],
 );

@@ -7,10 +7,16 @@ import { t, type Locale } from "@/lib/i18n";
 export function SiteNav({ lang }: { lang: Locale }) {
   const pathname = usePathname() ?? `/${lang}`;
   const base = `/${lang}`;
-  const items: Array<{ href: string; key: "home" | "poets" | "search"; exact?: boolean }> = [
+  const items: Array<{
+    href: string;
+    key: "home" | "poets" | "search" | "community" | "submitTranslation";
+    exact?: boolean;
+  }> = [
     { href: base, key: "home", exact: true },
     { href: `${base}/poets`, key: "poets" },
     { href: `${base}/search`, key: "search" },
+    { href: `${base}/community`, key: "community" },
+    { href: `${base}/submit`, key: "submitTranslation" },
   ];
 
   return (

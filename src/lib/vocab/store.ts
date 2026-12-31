@@ -52,7 +52,7 @@ export type CompleteDictionaryInput = {
   definition: string;
   pos: string[];
   methodologyHash: string;
-  sourcePoemId: number;
+  sourcePoemId: number | null;
   model: string;
 };
 

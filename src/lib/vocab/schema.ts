@@ -89,6 +89,17 @@ export const VocabularyWordViewSchema = z.object({
 });
 export type VocabularyWordView = z.infer<typeof VocabularyWordViewSchema>;
 
+/** Self-contained vocabulary snapshot stored on a custom submission. */
+export const CustomVocabularyBodySchema = z.object({
+  schemaVersion: z.number().int().positive(),
+  methodologyHash: z.string().trim().min(1),
+  dictionaryHash: z.string().trim().min(1),
+  sourceHash: z.string().trim().min(1),
+  model: z.string().nullable().optional(),
+  words: z.array(VocabularyWordViewSchema).min(1),
+});
+export type CustomVocabularyBody = z.infer<typeof CustomVocabularyBodySchema>;
+
 export const VocabularyRequestSchema = z.object({
   poemId: z.number().int().positive(),
 });

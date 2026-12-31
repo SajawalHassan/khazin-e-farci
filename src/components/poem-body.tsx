@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { t, type Locale } from "@/lib/i18n";
 import { localizeDigits } from "@/lib/display";
 import type { StoredTranslationBody } from "@/lib/translations/schema";
@@ -15,7 +15,7 @@ type Props = {
   sections: Array<{ plainTextFa: string | null }>;
   locale: Locale;
   vocabulary: VocabularyWordView[] | null;
-  poemId: number;
+  poemId: number | string;
   signedIn: boolean;
   savedCoupletKeys: string[];
   signInHref: string;
@@ -46,8 +46,8 @@ function renderLine(line: string, vocabKeys: Set<string> | null) {
 /**
  * Renders the canonical poem blocks as couplets with inline translations,
  * annotations as marginal notes, and vocabulary-backed words when available.
- * Couplets with a Persian summary can be expanded only via the explicit
- * couplet summary button.
+ * Couplets with a Persian summary expand downward on click to reveal it (or
+ * its English translation when available).
  */
 export function PoemBody({
   blocks,
@@ -74,6 +74,17 @@ export function PoemBody({
     });
   }
 
+  function isInteractiveCoupletTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    return Boolean(target.closest("button, a, input, textarea, select, [data-vocab-unit], [data-vocab-key]"));
+  }
+
+  function handleCoupletClick(event: MouseEvent<HTMLDivElement>, key: string) {
+    if (isInteractiveCoupletTarget(event.target)) return;
+    if (window.getSelection()?.toString()) return;
+    toggleSummary(key);
+  }
+
   return (
     <div className="prose-poem" dir="rtl" lang="fa">
       {blocks.length > 0 ? (
@@ -90,8 +101,12 @@ export function PoemBody({
           const isCouplet = unit.renderType === "couplet";
           const summaryFa = isCouplet ? unit.summaryFa : null;
           const summaryEn = translated?.summary ?? null;
+          const explanation = translated?.explanation ?? null;
           const hasSummary = Boolean(summaryFa);
-          const isExpanded = hasSummary && expandedSummaries.has(unit.key);
+          const hasExplanation = Boolean(explanation);
+          const hasCoupletContent = hasSummary || hasExplanation;
+          const usesExplanationLabel = !hasSummary && hasExplanation;
+          const isExpanded = hasCoupletContent && expandedSummaries.has(unit.key);
           const summaryId = `couplet-summary-${poemId}-${unit.key}`;
           const showEnglishSummary = locale === "en" && Boolean(summaryEn);
           let numberLabel: string | undefined;
@@ -102,8 +117,9 @@ export function PoemBody({
           return (
             <div
               key={unit.key}
-              className={`${isCouplet ? "poem-unit poem-couplet" : "poem-unit poem-lines-unit"}${hasSummary ? " has-summary" : ""}${isExpanded ? " summary-open" : ""}`}
+              className={`${isCouplet ? "poem-unit poem-couplet" : "poem-unit poem-lines-unit"}${hasCoupletContent ? " has-summary" : ""}${isExpanded ? " summary-open" : ""}`}
               data-number={numberLabel}
+              onClick={hasCoupletContent ? (event) => handleCoupletClick(event, unit.key) : undefined}
             >
               {isCouplet ? (
                 <>
@@ -114,7 +130,7 @@ export function PoemBody({
                       </div>
                     ))}
                   </div>
-                  {signedIn ? (
+                  {signedIn && typeof poemId === "number" ? (
                     <CoupletSaveButton
                       lang={locale}
                       poemId={poemId}
@@ -138,20 +154,24 @@ export function PoemBody({
                   ))}
                 </div>
               ) : null}
-              {hasSummary ? (
+              {hasCoupletContent ? (
                 <button
                   type="button"
                   className="couplet-summary-toggle"
                   aria-expanded={isExpanded}
                   aria-controls={summaryId}
-                  aria-label={isExpanded ? t(locale, "hideCoupletSummary") : t(locale, "showCoupletSummary")}
+                  aria-label={
+                    isExpanded
+                      ? t(locale, usesExplanationLabel ? "hideCoupletExplanation" : "hideCoupletSummary")
+                      : t(locale, usesExplanationLabel ? "showCoupletExplanation" : "showCoupletSummary")
+                  }
                   onClick={(event) => {
                     event.stopPropagation();
                     toggleSummary(unit.key);
                   }}
                 >
                   <span className="couplet-summary-toggle-motif" aria-hidden="true" />
-                  <span>{t(locale, "coupletSummary")}</span>
+                  <span>{t(locale, usesExplanationLabel ? "coupletExplanation" : "coupletSummary")}</span>
                 </button>
               ) : null}
               {hasSummary && isExpanded ? (
@@ -172,6 +192,17 @@ export function PoemBody({
                     </p>
                   </div>
                 )
+              ) : null}
+              {hasExplanation && isExpanded ? (
+                <div
+                  id={hasSummary ? undefined : summaryId}
+                  className="couplet-summary couplet-explanation translatable"
+                  dir="ltr"
+                  lang="en"
+                >
+                  <p className="couplet-summary-text">{explanation}</p>
+                  <p className="couplet-summary-note">{t(locale, "machineTranslationLabel")}</p>
+                </div>
               ) : null}
             </div>
           );

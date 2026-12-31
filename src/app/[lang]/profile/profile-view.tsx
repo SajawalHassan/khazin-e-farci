@@ -11,6 +11,9 @@ import type {
   SavedPoemView,
 } from "@/lib/account/queries";
 import { ProfileBioForm, ProfileRemoveButton } from "@/components/profile-controls";
+import { OwnerSubmissionControls } from "@/components/owner-submission-controls";
+import { displayCustomSubmission } from "@/lib/community/display";
+import type { CommunitySubmissionView } from "@/lib/community/queries";
 
 type Props = {
   lang: Locale;
@@ -18,6 +21,8 @@ type Props = {
   savedPoems: SavedPoemView[];
   savedCouplets: SavedCoupletView[];
   notes: PoemNoteView[];
+  submissions: CommunitySubmissionView[];
+  isAdmin: boolean;
 };
 
 function poetPerson(item: {
@@ -32,7 +37,15 @@ function poetPerson(item: {
   };
 }
 
-export function ProfileView({ lang, viewer, savedPoems, savedCouplets, notes }: Props) {
+export function ProfileView({
+  lang,
+  viewer,
+  savedPoems,
+  savedCouplets,
+  notes,
+  submissions,
+  isAdmin,
+}: Props) {
   const initial = Array.from(viewer.name.trim())[0] ?? "?";
   const memberSince = tp(lang, "memberSince", {
     date: formatAccountDate(viewer.createdAt, lang),
@@ -64,12 +77,19 @@ export function ProfileView({ lang, viewer, savedPoems, savedCouplets, notes }: 
             <span>{memberSince}</span>
           </p>
         </div>
-        <form action={signOutAction} className="profile-signout">
-          <input type="hidden" name="lang" value={lang} />
-          <button type="submit" className="text-action">
-            {t(lang, "signOut")}
-          </button>
-        </form>
+        <div className="profile-header-actions">
+          {isAdmin ? (
+            <Link href={`/${lang}/admin/reports`} className="text-action">
+              {t(lang, "adminReportsLink")}
+            </Link>
+          ) : null}
+          <form action={signOutAction} className="profile-signout">
+            <input type="hidden" name="lang" value={lang} />
+            <button type="submit" className="text-action">
+              {t(lang, "signOut")}
+            </button>
+          </form>
+        </div>
       </header>
 
       <section className="profile-section" aria-labelledby="profile-bio-heading">
@@ -81,6 +101,78 @@ export function ProfileView({ lang, viewer, savedPoems, savedCouplets, notes }: 
           </div>
         </header>
         <ProfileBioForm lang={lang} initialBio={viewer.bio ?? ""} />
+      </section>
+
+      <section className="profile-section" aria-labelledby="my-translations-heading">
+        <header className="section-head small">
+          <div className="section-heading">
+            <h2 id="my-translations-heading" className="section-title small">
+              {t(lang, "myTranslations")}
+            </h2>
+          </div>
+          <div className="profile-section-tools">
+            <span className="section-count">{formatNumber(submissions.length, lang)}</span>
+            <Link href={`/${lang}/submit`} className="section-more">
+              {t(lang, "myTranslationsSubmit")}
+            </Link>
+          </div>
+        </header>
+        {submissions.length === 0 ? (
+          <p className="empty-note">{t(lang, "noMyTranslations")}</p>
+        ) : (
+          <ol className="account-list">
+            {submissions.map((item) => {
+              const display = displayCustomSubmission(item.sourceUnits, item.translationBody);
+              if (!display) return null;
+              const removed = item.moderationStatus === "removed";
+              const statusLabel = removed
+                ? t(lang, "communityRemoved")
+                : item.visibility === "public"
+                  ? t(lang, "communityPublic")
+                  : t(lang, "communityPrivate");
+              return (
+                <li key={item.id} className="account-row community-owner-row">
+                  <div className="account-row-main">
+                    <Link
+                      href={`/${lang}/community/${item.id}`}
+                      className="row-title fa-title"
+                      dir="rtl"
+                      lang="fa"
+                    >
+                      {display.titleFa}
+                    </Link>
+                    <span className="row-meta">
+                      <span className={`community-status-badge${removed ? " is-removed" : item.visibility === "public" ? " is-public" : " is-private"}`}>
+                        {statusLabel}
+                      </span>
+                      <span className="dot-sep" aria-hidden="true">·</span>
+                      <span>
+                        {item.sourceType === "photo"
+                          ? t(lang, "communitySourcePhoto")
+                          : t(lang, "communitySourceText")}
+                      </span>
+                      <span className="dot-sep" aria-hidden="true">·</span>
+                      <span>{formatAccountDate(item.createdAt, lang)}</span>
+                      <span className="dot-sep" aria-hidden="true">·</span>
+                      <span>
+                        {tp(lang, "communityReactionSummary", {
+                          likes: formatNumber(item.likes, lang),
+                          dislikes: formatNumber(item.dislikes, lang),
+                        })}
+                      </span>
+                    </span>
+                  </div>
+                  <OwnerSubmissionControls
+                    lang={lang}
+                    submissionId={item.id}
+                    initialVisibility={item.visibility === "public" ? "public" : "private"}
+                    removed={removed}
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </section>
 
       <section className="profile-section" aria-labelledby="saved-poems-heading">
